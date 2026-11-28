@@ -86,6 +86,7 @@ def recalc_job(db_path: str, job_id: str, tier: str, root: str) -> dict:
 
     saved_sec = 0.0
     input_path = job["original_path"] or ""
+    original_exists = bool(input_path) and Path(input_path).exists()
     for idx, (s, e, group, reviews) in enumerate(merged):
         ev_ids = []
         for ev, rv in zip(group, reviews):
@@ -95,7 +96,7 @@ def recalc_job(db_path: str, job_id: str, tier: str, root: str) -> dict:
             ev_ids.append(ev_id)
         if save_limit > 0 and saved_sec >= save_limit:
             continue  # 超上限：仅统计，不保存片段
-        clip_path = _clip(job_root, input_path, s, e, idx) if input_path and Path(input_path).exists() else None
+        clip_path = _clip(job_root, input_path, s, e, idx) if original_exists else None
         dur = e - s
         clip_id = db.insert_clip(job_id, clip_path or "", s, e, dur, ev_ids, missing=0 if clip_path else 1)
         if clip_id:
@@ -127,7 +128,11 @@ def recalc_job(db_path: str, job_id: str, tier: str, root: str) -> dict:
     }
     report["distribution_30min"] = [round(b, 1) for b in buckets]
     report["recalc"] = {
-        "note": "已按新参数重新整理事件（未重新分析音频）",
+        "note": (
+            "已按新参数重新整理事件（未重新分析音频）"
+            if original_exists
+            else "已按新参数重新整理事件（未重新分析音频）；原始录音已删除，无法重新生成回听片段"
+        ),
         "prev": {"tier": job["tier"], "event_count": old_count, "total_event_sec": round(old_total, 1)},
         "now": {"tier": tier, "event_count": len(rows), "total_event_sec": round(total_event_sec, 1)},
     }

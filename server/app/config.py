@@ -63,13 +63,15 @@ def load_config(path: Optional[str]) -> DeployerConfig:
     values = dict(DEFAULT_CONFIG)
     locked: dict[str, str] = {}
     if path and Path(path).exists():
+        text = Path(path).read_text(encoding="utf-8")
+        # 兼容无节头的纯 key=value 文件（设计文档：纯文本、带注释）
+        if not any(line.strip().startswith("[") for line in text.splitlines()):
+            text = "[defaults]\n" + text
         parser = configparser.ConfigParser(interpolation=None)
-        parser.read(path, encoding="utf-8")
+        parser.read_string(text)
         for section in parser.sections():
             for key, raw in parser.items(section):
-                full = f"{section}.{key}" if section.lower() != "detaulter" and section.lower() != "defaults" else key
-                if section.lower() in ("defaults", "default", "detaulter"):
-                    full = key
+                full = key if section.lower() in ("defaults", "default") else f"{section}.{key}"
                 if full.startswith("locked."):
                     k = full[len("locked."):]
                     locked[k] = raw.strip()

@@ -172,7 +172,9 @@ class DB:
 
     def list_events(self, job_id: str, limit: int = 5000, offset: int = 0) -> list[sqlite3.Row]:
         return self.conn.execute(
-            "SELECT * FROM events WHERE job_id=? ORDER BY seq LIMIT ? OFFSET ?",
+            "SELECT e.*, c.missing AS clip_missing"
+            " FROM events e LEFT JOIN clips c ON c.id = e.clip_id"
+            " WHERE e.job_id=? ORDER BY e.seq LIMIT ? OFFSET ?",
             (job_id, limit, offset),
         ).fetchall()
 

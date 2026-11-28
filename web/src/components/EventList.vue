@@ -53,7 +53,8 @@ onMounted(() => loadMore(true));
       <div class="row-between">
         <span class="mono">{{ fmtRange(ev.start_sec, ev.end_sec) }}</span>
         <span style="display: flex; gap: 8px">
-          <button v-if="ev.clip_id" class="btn btn-text" @click="emit('play', ev)">回听</button>
+          <button v-if="ev.clip_id && !ev.clip_missing" class="btn btn-text" @click="emit('play', ev)">回听</button>
+          <span v-else-if="ev.clip_missing" class="aux">该片段未保存成功（不等于未检测到）</span>
           <span v-else class="aux">未保存录音，仅统计</span>
         </span>
       </div>

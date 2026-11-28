@@ -58,20 +58,22 @@ function onStats(s: Record<string, number>) {
 }
 
 const recalcNote = ref("");
+const recalcKey = ref(0);
 async function onRecalc(tier: string) {
   try {
     await api.recalc(jobId, tier);
     recalcNote.value = "已按新参数重新整理事件（未重新分析音频）";
-    await refresh();
+    for (let i = 0; i < 60; i++) {
+      report.value = await api.getReport(jobId);
+      if ((report.value as ReportData & { recalc?: unknown }).recalc) break;
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+    recalcKey.value++;
+    const res = await api.getEvents(jobId, 0, 10000);
+    allEvents.value = res.events;
   } catch (e) {
     errorMsg.value = e instanceof Error ? e.message : "重算失败";
   }
-}
-
-async function refresh() {
-  report.value = await api.getReport(jobId);
-  const res = await api.getEvents(jobId, 0, 10000);
-  allEvents.value = res.events;
 }
 </script>
 
@@ -96,7 +98,7 @@ async function refresh() {
         当前按分布图筛选：从 {{ Math.floor(filter.start / 3600) }} 小时 {{ Math.floor((filter.start % 3600) / 60) }} 分起的 30 分钟
         <button class="btn btn-text" @click="filter = null">清除筛选</button>
       </div>
-      <EventList :job-id="jobId" :filter="filter" @play="play" @stats="onStats" />
+      <EventList :key="recalcKey" :job-id="jobId" :filter="filter" @play="play" @stats="onStats" />
 
       <div class="card">
         <h2 style="margin-top: 0">复核统计</h2>

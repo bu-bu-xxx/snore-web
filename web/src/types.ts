@@ -23,6 +23,7 @@ export interface EventItem {
   peak_score: number;
   review: "是" | "不是" | "不确定" | null;
   clip_id: number | null;
+  clip_missing?: number;
 }
 
 export interface ParamsValue {
