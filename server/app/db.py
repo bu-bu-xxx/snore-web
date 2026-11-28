@@ -232,3 +232,13 @@ class DB:
             "UPDATE uploads SET offset=? WHERE upload_id=?", (offset, upload_id)
         )
         self.conn.commit()
+
+    def list_stale_uploads(self, max_age_sec: float) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM uploads WHERE offset < size AND created_at < ?",
+            (time.time() - max_age_sec,),
+        ).fetchall()
+
+    def delete_upload(self, upload_id: str) -> None:
+        self.conn.execute("DELETE FROM uploads WHERE upload_id=?", (upload_id,))
+        self.conn.commit()

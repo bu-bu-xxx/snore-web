@@ -49,10 +49,17 @@ def _spawn_worker(job_id: str, input_path: str) -> None:
 
 
 def _supervisor() -> None:
+    last_cleanup = 0.0
     while True:
         time.sleep(2)
         db: DB = _state["db"]
         cfg: config_mod.DeployerConfig = _state["cfg"]
+        # 孤儿上传清理：超过 24 小时未完成的上传（文件 + 记录）
+        if time.time() - last_cleanup > 600:
+            last_cleanup = time.time()
+            for u in db.list_stale_uploads(86400):
+                (UPLOAD_DIR / u["upload_id"]).unlink(missing_ok=True)
+                db.delete_upload(u["upload_id"])
         with _state["lock"]:
             # 先清理已结束的 worker 记录，再做并发上限检查（否则残留记录会堵住队列）
             for jid in list(_state["workers"]):
@@ -351,10 +358,43 @@ async def export_report(job_id: str):
     row = _db().get_job(job_id)
     if row is None:
         raise HTTPException(404)
+    if not _cfg().get("allow_export"):
+        raise HTTPException(403, "部署者已关闭导出")
     report_file = JOB_DIR / job_id / "report.json"
     if not report_file.exists():
         raise HTTPException(404)
     return FileResponse(str(report_file), media_type="application/json", filename=f"snore-report-{job_id[:8]}.json")
+
+
+@app.get("/api/jobs/{job_id}/export.csv")
+async def export_csv(job_id: str):
+    row = _db().get_job(job_id)
+    if row is None:
+        raise HTTPException(404)
+    if not _cfg().get("allow_export"):
+        raise HTTPException(403, "部署者已关闭导出")
+    import csv
+    import io
+
+    events_rows = _db().list_events(job_id, limit=1000000)
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["序号", "开始(秒)", "结束(秒)", "时长(秒)", "峰值分数", "是否已保存片段", "复核状态"])
+    for e in events_rows:
+        w.writerow(
+            [
+                e["seq"],
+                round(e["start_sec"], 3),
+                round(e["end_sec"], 3),
+                round(e["end_sec"] - e["start_sec"], 3),
+                round(e["peak_score"], 4),
+                "是" if e["clip_id"] else "否",
+                e["review"] or "",
+            ]
+        )
+    resp = Response(content="\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8")
+    resp.headers["Content-Disposition"] = f'attachment; filename="snore-events-{job_id[:8]}.csv"'
+    return resp
 
 
 @app.get("/api/health")

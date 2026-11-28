@@ -111,6 +111,24 @@ def run_job(db_path: str, job_id: str, input_path: str, params: dict, cfg: dict,
     else:
         used = w_yamnet * snore + (1.0 - w_yamnet) * dsp_s
 
+    # 窗口分数持久化（F10 重算复用：只重整理事件，不重新分析音频）
+    with open(job_root / "windows.jsonl", "w", encoding="utf-8") as f:
+        for i in range(total):
+            f.write(
+                json.dumps(
+                    {
+                        "i": i,
+                        "t": round(i * constants.HOP_SEC, 4),
+                        "snore": round(float(snore[i]), 4),
+                        "dsp": round(float(dsp_s[i]), 4),
+                        "fused": round(float(used[i]), 4),
+                        "rms_db": round(float(rms_db[i]), 2),
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
+
     # ---- 阶段 3：整理片段（事件 + 合并 + 留白 + 保存上限 + ffmpeg 裁剪）----
     db.update_job(job_id, stage=3, progress=82)
     evs = events.detect_events(used, tier=tier)
