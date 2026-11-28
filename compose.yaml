@@ -1,0 +1,11 @@
+services:
+  snore-web:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data          # 记录/片段/上传（持久化）
+      - ./models:/app/models      # yamnet.tflite
+      - ./config:/app/config      # deployer.conf（L1）
+      - ./web/dist:/app/web/dist:ro
+    restart: unless-stopped

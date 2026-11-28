@@ -157,3 +157,17 @@ table.config th { color: var(--text-secondary); font-weight: normal; }
   .page { padding: 12px 12px 96px; }
   .btn { padding: 8px 14px; }
 }
+
+/* 深色模式：跟随系统，只反转灰阶与背景，主色不变（功能设计文档 §4.5） */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e9ecef;
+    --text-secondary: #adb5bd;
+    --line: #495057;
+    --bg: #212529;
+    --bg-card: #2b3035;
+    --warn: #ffd43b;
+    --danger: #ff6b6b;
+  }
+  .notice { background: var(--bg-card); }
+}

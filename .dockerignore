@@ -1,0 +1,8 @@
+.git
+data
+models
+web/node_modules
+web/dist
+docs
+scripts
+*.log
