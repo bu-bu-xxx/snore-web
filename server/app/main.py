@@ -54,6 +54,11 @@ def _supervisor() -> None:
         db: DB = _state["db"]
         cfg: config_mod.DeployerConfig = _state["cfg"]
         with _state["lock"]:
+            # 先清理已结束的 worker 记录，再做并发上限检查（否则残留记录会堵住队列）
+            for jid in list(_state["workers"]):
+                j = db.get_job(jid)
+                if j is None or j["status"] in ("done", "failed", "canceled", "deleted"):
+                    _state["workers"].pop(jid, None)
             if len(_state["workers"]) >= int(cfg.get("max_parallel_jobs")):
                 continue
             row = db.claim_next_job("supervisor")
@@ -61,12 +66,6 @@ def _supervisor() -> None:
                 continue
             _state["workers"][row["id"]] = time.time()
             _spawn_worker(row["id"], row["original_path"] or str(UPLOAD_DIR / row["upload_id"]))
-        # 清理已结束的 worker 记录
-        with _state["lock"]:
-            for jid in list(_state["workers"]):
-                j = db.get_job(jid)
-                if j is None or j["status"] in ("done", "failed", "canceled", "deleted"):
-                    _state["workers"].pop(jid, None)
 
 
 @asynccontextmanager
