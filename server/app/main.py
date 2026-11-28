@@ -109,7 +109,10 @@ async def tus_create(request: Request) -> Response:
     upload_id = uuid.uuid4().hex
     (UPLOAD_DIR / upload_id).write_bytes(b"")
     _db().upsert_upload(upload_id, int(length), filename)
-    return JSONResponse(status_code=201, headers={"Location": f"/files/{upload_id}", "Tus-Resumable": "1.0.0"})
+    return Response(
+        status_code=201,
+        headers={"Location": f"/files/{upload_id}", "Tus-Resumable": "1.0.0"},
+    )
 
 
 @app.patch("/files/{upload_id}")

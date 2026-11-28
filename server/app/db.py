@@ -188,6 +188,13 @@ class DB:
         )
         self.conn.commit()
 
+    def set_event_clip(self, job_id: str, event_id: int, clip_id: int) -> None:
+        self.conn.execute(
+            "UPDATE events SET clip_id=? WHERE id=? AND job_id=?",
+            (clip_id, event_id, job_id),
+        )
+        self.conn.commit()
+
     def add_integrity_flag(self, job_id: str, code: str, detail: str = "") -> None:
         self.conn.execute(
             "INSERT INTO integrity_flags(job_id, code, detail) VALUES(?,?,?)",

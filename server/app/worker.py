@@ -138,7 +138,10 @@ def run_job(db_path: str, job_id: str, input_path: str, params: dict, cfg: dict,
             continue  # 超上限：仅统计，不保存片段
         clip_path = _clip(job_root, input_path, s, e, idx)
         dur = e - s
-        db.insert_clip(job_id, clip_path or "", s, e, dur, ev_ids, missing=0 if clip_path else 1)
+        clip_id = db.insert_clip(job_id, clip_path or "", s, e, dur, ev_ids, missing=0 if clip_path else 1)
+        if clip_id:
+            for ev_id in ev_ids:
+                db.set_event_clip(job_id, ev_id, clip_id)
         if clip_path:
             saved_sec += dur
             if save_limit > 0 and saved_sec >= save_limit:
