@@ -116,12 +116,16 @@ def clamp_params(
             continue
         val = requested[key]
         if key in ("clip_padding_sec", "clip_merge_gap_sec"):
-            val = float(max(0.0, min(5.0, val)))
+            raw = float(val)
+            val = max(0.0, min(5.0, raw))
         elif key == "clip_save_limit_min":
-            val = int(max(0, val))
+            raw = int(val)
+            val = max(0, raw)
         else:
-            val = bool(val)
-        out[key] = _snap(val, "user")
+            raw = bool(val)
+            val = raw
+        flag = "user" if val == raw else "clamped"
+        out[key] = _snap(val, flag)
     return out
 
 
