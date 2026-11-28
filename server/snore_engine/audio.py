@@ -57,14 +57,14 @@ def decode_audio(path: str, target_rate: int = SAMPLE_RATE) -> DecodedAudio:
         for frame in container.decode(stream):
             try:
                 for resampled in resampler.resample(frame):
-                    chunks.append(resampled.to_ndarray())
+                    chunks.append(resampled.to_ndarray().reshape(-1))
             except av.AVError:
                 errors += 1
     except av.AVError:
         # 致命解码错误：保留已解出的部分（报告"结尾可能不完整"）
         errors += 1
     for resampled in resampler.resample(None):  # flush
-        chunks.append(resampled.to_ndarray())
+        chunks.append(resampled.to_ndarray().reshape(-1))
 
     samples = np.concatenate(chunks) if chunks else np.zeros(0, dtype=np.float32)
     container.close()

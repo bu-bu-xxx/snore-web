@@ -78,13 +78,14 @@ class YamnetScorer:
             raise ValueError(f"Snoring 索引 {snoring_index} 超出类别数 {self.class_count}")
         self.snoring_index = snoring_index
 
-        # 尝试扩 batch 提升吞吐；失败则保持 batch=1
+        # 尝试扩 batch 提升吞吐；模型内部形状固定时回退为 batch=1 重建解释器
         self.batch = 1
         try:
             self.interp.resize_tensor_input(inp["index"], [64, self.win], strict=False)
             self.interp.allocate_tensors()
             self.batch = 64
         except Exception:
+            self.interp = tflite.Interpreter(model_path=str(self._flat_path))
             self.interp.allocate_tensors()
         self.inp = self.interp.get_input_details()[0]
         self.out = self.interp.get_output_details()[0]
@@ -98,10 +99,14 @@ class YamnetScorer:
         scores = np.empty(n_win, dtype=np.float32)
         for s in range(0, n_win, self.batch):
             e = min(s + self.batch, n_win)
-            batch = np.stack(
-                [samples[i * HOP_SAMPLES : i * HOP_SAMPLES + self.win] for i in range(s, e)]
-            ).astype(np.float32)
-            self.interp.set_tensor(self.inp["index"], batch)
+            if self.batch == 1:
+                # 该模型输入为 1-D [15600]，逐窗喂
+                inp = samples[s * HOP_SAMPLES : s * HOP_SAMPLES + self.win].astype(np.float32)
+            else:
+                inp = np.stack(
+                    [samples[i * HOP_SAMPLES : i * HOP_SAMPLES + self.win] for i in range(s, e)]
+                ).astype(np.float32)
+            self.interp.set_tensor(self.inp["index"], inp)
             self.interp.invoke()
             out = self.interp.get_tensor(self.out["index"])  # [B, 521]
             scores[s:e] = out[:, self.snoring_index]
