@@ -1,0 +1,52 @@
+export interface ConfigItem {
+  value: string | number | boolean;
+  locked: boolean;
+}
+
+export interface JobInfo {
+  id: string;
+  status: "queued" | "analyzing" | "done" | "failed" | "canceled" | "deleted";
+  stage: number;
+  progress: number;
+  filename: string;
+  size_bytes: number;
+  duration_sec: number | null;
+  created_at: number;
+  error: string | null;
+}
+
+export interface EventItem {
+  id: number;
+  seq: number;
+  start_sec: number;
+  end_sec: number;
+  peak_score: number;
+  review: "是" | "不是" | "不确定" | null;
+  clip_id: number | null;
+}
+
+export interface ParamsValue {
+  value: string | number | boolean;
+  flag: "default" | "user" | "clamped";
+  locked: boolean;
+}
+
+export interface ReportData {
+  job_id: string;
+  engine: string;
+  tier: string;
+  params: Record<string, ParamsValue>;
+  duration_sec: number;
+  windows: number;
+  cards: {
+    valid_duration_sec: number;
+    total_event_sec: number;
+    event_ratio: number;
+    event_count: number;
+    saved_clip_sec: number;
+    save_limited: boolean;
+  };
+  distribution_30min: number[];
+  integrity: { id: number; code: string; detail: string }[];
+  created_at: number;
+}

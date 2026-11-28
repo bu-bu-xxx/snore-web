@@ -126,6 +126,9 @@ def clamp_params(
             val = raw
         flag = "user" if val == raw else "clamped"
         out[key] = _snap(val, flag)
+    # 入睡时间：纯展示参数，不钳制
+    sleep = requested.get("sleep_time")
+    out["sleep_time"] = _snap(sleep if sleep else None, "user" if sleep else "default")
     return out
 
 

@@ -1,0 +1,98 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
+import { api } from "../api";
+import type { EventItem, ReportData } from "../types";
+import OverviewCards from "../components/OverviewCards.vue";
+import IntegrityNotes from "../components/IntegrityNotes.vue";
+import Timeline from "../components/Timeline.vue";
+import Distribution from "../components/Distribution.vue";
+import EventList from "../components/EventList.vue";
+import PlayerBar from "../components/PlayerBar.vue";
+import ParamSnapshot from "../components/ParamSnapshot.vue";
+
+const route = useRoute();
+const jobId = String(route.params.id);
+
+const report = ref<ReportData | null>(null);
+const allEvents = ref<EventItem[]>([]);
+const errorMsg = ref("");
+const currentClip = ref<{ url: string; ev: EventItem } | null>(null);
+const filter = ref<{ start: number; end: number } | null>(null);
+const stats = ref<Record<string, number>>({});
+
+const sleepTime = computed(() => {
+  const v = report.value?.params?.sleep_time?.value;
+  return typeof v === "string" && v ? v : null;
+});
+
+const filteredEvents = computed(() =>
+  filter.value
+    ? allEvents.value.filter((e) => e.start_sec < filter.value!.end && e.end_sec > filter.value!.start)
+    : allEvents.value
+);
+
+onMounted(async () => {
+  try {
+    report.value = await api.getReport(jobId);
+    const res = await api.getEvents(jobId, 0, 10000);
+    allEvents.value = res.events;
+  } catch (e) {
+    errorMsg.value = e instanceof Error ? e.message : "无法读取报告";
+  }
+});
+
+function play(ev: EventItem) {
+  if (!ev.clip_id) return;
+  currentClip.value = { url: api.clipUrl(jobId, ev.clip_id), ev };
+}
+
+function onSelect(start: number, end: number) {
+  filter.value = { start, end };
+}
+
+function onStats(s: Record<string, number>) {
+  stats.value = s;
+}
+</script>
+
+<template>
+  <div class="page page--wide">
+    <template v-if="report">
+      <div class="notice" style="border-left-color: var(--primary); margin-top: 12px">
+        本报告为<b>疑似鼾声记录</b>，用于观察自身情况，不构成诊断，不能替代专业睡眠检查。<br />
+        当前判定阈值状态：<b>未校准</b>（未按本机/本人校准；参考阈值为通用默认值）。
+      </div>
+
+      <OverviewCards :report="report" />
+      <IntegrityNotes :report="report" />
+
+      <div class="card">
+        <Timeline :events="filteredEvents" :duration-sec="report.duration_sec" :sleep-time="sleepTime" @play="play" />
+        <Distribution :buckets="report.distribution_30min" :duration-sec="report.duration_sec" @select="onSelect" />
+      </div>
+
+      <h2>事件列表与复核</h2>
+      <div v-if="filter" class="notice">
+        当前按分布图筛选：从 {{ Math.floor(filter.start / 3600) }} 小时 {{ Math.floor((filter.start % 3600) / 60) }} 分起的 30 分钟
+        <button class="btn btn-text" @click="filter = null">清除筛选</button>
+      </div>
+      <EventList :job-id="jobId" :filter="filter" @play="play" @stats="onStats" />
+
+      <div class="card">
+        <h2 style="margin-top: 0">复核统计</h2>
+        <p>
+          已复核 <b>{{ stats.reviewed ?? 0 }}</b> / 已加载 {{ stats.loaded ?? 0 }} ·
+          是鼾声 {{ stats["是"] ?? 0 }} · 不是鼾声 {{ stats["不是"] ?? 0 }} · 不确定 {{ stats["不确定"] ?? 0 }}
+        </p>
+        <p class="aux" style="margin-bottom: 0">复核只覆盖你听过的片段，不代表整晚已确认。</p>
+      </div>
+
+      <ParamSnapshot :report="report" />
+
+      <PlayerBar :clip-url="currentClip?.url ?? null" :event="currentClip?.ev ?? null" :sleep-time="sleepTime" />
+    </template>
+
+    <p v-if="errorMsg" class="notice notice--danger">{{ errorMsg }}</p>
+  </div>
+</template>

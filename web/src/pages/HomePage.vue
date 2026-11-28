@@ -1,0 +1,77 @@
+<script setup lang="ts">
+import { ref } from "vue";
+import { useRouter } from "vue-router";
+import { api } from "../api";
+import Uploader from "../components/Uploader.vue";
+import ParamsPanel from "../components/ParamsPanel.vue";
+
+const router = useRouter();
+const guideOpen = ref(localStorage.getItem("snore_guide") !== "0");
+const sleepTime = ref("");
+const busy = ref(false);
+const errorMsg = ref("");
+const paramsPanel = ref<InstanceType<typeof ParamsPanel>>();
+
+const guide = [
+  "用什么录：手机自带录音机；m4a/wav 最佳，mp3/aac/ogg 也可。",
+  "放在哪：床头 0.5–1.5 米，麦克风朝上，避开被褥摩擦与空调直吹。",
+  "怎么设置：飞行模式、插电、关省电限制、勿扰。",
+  "录多久：整夜一次录完；单文件 10 分钟–14 小时（以部署者配置为准）。",
+];
+
+function toggleGuide() {
+  guideOpen.value = !guideOpen.value;
+  localStorage.setItem("snore_guide", guideOpen.value ? "1" : "0");
+}
+
+async function copyGuide() {
+  try {
+    await navigator.clipboard.writeText(guide.join("\n"));
+  } catch {
+    /* ignore */
+  }
+}
+
+async function onUploaded(uploadId: string) {
+  busy.value = true;
+  errorMsg.value = "";
+  try {
+    const params = (paramsPanel.value as unknown as { getParams(): Record<string, unknown> })?.getParams() ?? {};
+    if (sleepTime.value) params.sleep_time = sleepTime.value;
+    const res = await api.createJob(uploadId, params);
+    router.push(`/jobs/${res.job_id}`);
+  } catch (e) {
+    errorMsg.value = e instanceof Error ? e.message : "创建分析任务失败";
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="page">
+    <h1>录音准备好了吗</h1>
+
+    <details class="card" :open="guideOpen" @toggle="toggleGuide">
+      <summary>录音指引</summary>
+      <ol style="margin: 8px 0; padding-left: 20px">
+        <li v-for="g in guide" :key="g">{{ g }}</li>
+      </ol>
+      <button class="btn btn-outline" @click="copyGuide">复制清单</button>
+    </details>
+
+    <Uploader @done="onUploaded" />
+
+    <ParamsPanel ref="paramsPanel" />
+
+    <div class="row-between" style="margin-top: 12px">
+      <span>入睡时间（可选，用于时间轴钟点）</span>
+      <input type="time" v-model="sleepTime" style="width: 130px" />
+    </div>
+    <p class="aux">只用于把时间轴标成钟点；不填则显示"第 1 小时"。</p>
+
+    <p v-if="errorMsg" class="notice notice--danger">{{ errorMsg }}</p>
+    <p class="aux" style="text-align: center">
+      上传后约 10–20 分钟拿到报告。分析期间可以离开页面，回来仍能看到进度。
+    </p>
+  </div>
+</template>

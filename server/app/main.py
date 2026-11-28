@@ -306,10 +306,27 @@ async def history() -> dict:
     db, cfg = _db(), _cfg()
     rows = db.list_jobs()
     used = sum(r["size_bytes"] or 0 for r in rows)
+    jobs = []
+    for r in rows:
+        d = dict(r)
+        d.pop("params_json", None)
+        d.pop("config_snapshot_json", None)
+        agg = db.conn.execute(
+            "SELECT COUNT(*) AS c, COALESCE(SUM(end_sec-start_sec),0) AS s"
+            " FROM events WHERE job_id=?",
+            (r["id"],),
+        ).fetchone()
+        flags = db.conn.execute(
+            "SELECT COUNT(*) FROM integrity_flags WHERE job_id=?", (r["id"],)
+        ).fetchone()[0]
+        d["event_count"] = agg["c"]
+        d["event_total_sec"] = round(agg["s"], 1)
+        d["integrity_count"] = flags
+        jobs.append(d)
     return {
         "retention_days": cfg.get("retention_days"),
         "disk_used_bytes": used,
-        "jobs": [dict(r) for r in rows],
+        "jobs": jobs,
     }
 
 
@@ -343,3 +360,21 @@ async def export_report(job_id: str):
 @app.get("/api/health")
 async def health() -> dict:
     return {"ok": True, "workers": len(_state["workers"])}
+
+
+# ============ 前端 SPA 静态托管（构建产物在 web/dist，注意此段须在文件末尾、所有 API 路由之后） ============
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+WEB_DIST = ROOT / "web" / "dist"
+
+if WEB_DIST.exists():
+    app.mount("/assets", StaticFiles(directory=str(WEB_DIST / "assets")), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def spa(path: str):
+        if path.startswith(("api/", "files/")):
+            raise HTTPException(404)
+        f = WEB_DIST / path
+        if path and f.is_file():
+            return FileResponse(str(f))
+        return FileResponse(str(WEB_DIST / "index.html"))
