@@ -18,8 +18,8 @@ $PY make_synthetic_night.py \
 
 echo "=== 三引擎评估（tier=${TIER}） ==="
 $PY evaluate.py \
-  --wav "$ROOT/data/synthetic/synthetic_${HOURS}h_seed${SEED}.wav" \
-  --gt "$ROOT/data/synthetic/synthetic_${HOURS}h_seed${SEED}.wav.gt.jsonl" \
+  --wav "$ROOT/data/synthetic_${HOURS}h_seed${SEED}.wav" \
+  --gt "$ROOT/data/synthetic_${HOURS}h_seed${SEED}.wav.gt.jsonl" \
   --engines yamnet yamnet_dsp dsp --tier "$TIER"
 
 echo "=== eval done ==="
