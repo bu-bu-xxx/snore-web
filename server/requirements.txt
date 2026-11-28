@@ -1,0 +1,6 @@
+# 鼾声分析引擎（M1 原型）运行依赖
+# 安装：pip install -r requirements.txt（在服务器 conda 环境 snore 中）
+numpy>=1.24
+scipy>=1.10
+av>=11
+tflite-runtime>=2.14
