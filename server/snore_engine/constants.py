@@ -14,5 +14,6 @@ HOP_SEC = HOP_SAMPLES / SAMPLE_RATE
 # YAMNet 521 类中 "Snoring" 的类别索引（以 yamnet_class_map.csv 为准：/m/01d3sd → 38）
 SNORING_CLASS_INDEX = 38
 
-# 融合权重（A+B）：score = W_YAMNET * snore + (1 - W_YAMNET) * dsp（初始值，待 A/B 实测）
-W_YAMNET = 0.6
+# 融合权重（A+B）：score = W_YAMNET * snore + (1 - W_YAMNET) * dsp
+# M1 两个合成夜种子实测：0.4 最优且稳定（检出率 66.7%/80.0%，误报 16/20 每小时）
+W_YAMNET = 0.4

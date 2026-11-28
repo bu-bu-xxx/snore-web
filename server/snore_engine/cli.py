@@ -27,6 +27,7 @@ def main(argv=None) -> int:
     )
     a.add_argument("--model", default=None, help="YAMNet tflite 路径（默认 仓库根/models/yamnet.tflite）")
     a.add_argument("--class-map", default=None, help="yamnet_class_map.csv 路径（校验 Snoring 索引）")
+    a.add_argument("--w-yamnet", type=float, default=None, help="融合权重（默认 0.6，仅 yamnet_dsp）")
     a.add_argument("--out", default=None, help="输出目录（默认 <input>.out）")
     a.add_argument("--no-windows", action="store_true", help="不写 windows.jsonl（提速/省空间）")
 
@@ -41,6 +42,7 @@ def main(argv=None) -> int:
             class_map_csv=args.class_map,
             out_dir=out_dir,
             write_windows=not args.no_windows,
+            w_yamnet=args.w_yamnet,
         )
         print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0

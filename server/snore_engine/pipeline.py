@@ -28,10 +28,13 @@ def run(
     class_map_csv: Optional[str] = None,
     out_dir: Optional[str] = None,
     write_windows: bool = True,
+    w_yamnet: Optional[float] = None,
 ) -> dict:
     """分析单个音频文件，返回报告 dict；out_dir 非空时写 windows.jsonl/events.json/report.json。"""
     if engine not in ENGINES:
         raise ValueError(f"未知引擎: {engine}")
+    if w_yamnet is not None and not (0.0 <= w_yamnet <= 1.0):
+        raise ValueError(f"融合权重需在 0–1 之间: {w_yamnet}")
     t0 = time.time()
 
     dec = audio.decode_audio(input_path)
@@ -53,7 +56,8 @@ def run(
     elif engine == "dsp":
         used = dsp_s
     else:
-        used = W_YAMNET * snore + (1.0 - W_YAMNET) * dsp_s
+        w = W_YAMNET if w_yamnet is None else w_yamnet
+        used = w * snore + (1.0 - w) * dsp_s
 
     evs = events.detect_events(used, tier=tier)
     total_event_sec = sum(e.duration_sec for e in evs)
@@ -66,7 +70,7 @@ def run(
             "smooth_windows": events.SMOOTH_WINDOWS,
             "end_hits": events.END_CONSECUTIVE_HITS,
             "min_event_windows": events.MIN_EVENT_WINDOWS,
-            "fusion_w_yamnet": W_YAMNET,
+            "fusion_w_yamnet": W_YAMNET if w_yamnet is None else w_yamnet,
         },
         "input": str(input_path),
         "sample_rate": SAMPLE_RATE,
