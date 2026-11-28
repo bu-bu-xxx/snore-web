@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import * as echarts from "echarts";
 
-const props = defineProps<{ buckets: number[]; durationSec: number }>();
+const props = defineProps<{ buckets: number[]; counts?: number[]; durationSec: number }>();
 const emit = defineEmits<{ (e: "select", start: number, end: number): void }>();
 
 const el = ref<HTMLDivElement>();
@@ -31,7 +31,22 @@ function render() {
       axisTick: { show: false }, splitLine: { show: false },
     },
     yAxis: { type: "value", show: false },
-    series: [{ type: "bar", data: props.buckets, itemStyle: { color: "rgba(59,91,219,0.7)" }, barMaxWidth: 10 }],
+    series: [
+      {
+        type: "bar",
+        data: props.buckets,
+        itemStyle: { color: "rgba(59,91,219,0.7)" },
+        barMaxWidth: 10,
+        label: {
+          show: true,
+          position: "top",
+          fontSize: 10,
+          color: "var(--text-secondary)",
+          formatter: (p: { dataIndex: number }) =>
+            props.counts?.[p.dataIndex] ? String(props.counts[p.dataIndex]) : "",
+        },
+      },
+    ],
   });
 }
 

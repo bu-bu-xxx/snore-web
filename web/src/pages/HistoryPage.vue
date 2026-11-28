@@ -23,6 +23,7 @@ interface HistoryJob {
 
 const jobs = ref<HistoryJob[]>([]);
 const errorMsg = ref("");
+const cleanup = ref<{ count: number; at: number } | null>(null);
 
 onMounted(async () => {
   await store.loadConfig();
@@ -33,6 +34,7 @@ async function load() {
   try {
     const h = await api.getHistory();
     jobs.value = h.jobs;
+    cleanup.value = h.last_retention_cleanup ?? null;
   } catch (e) {
     errorMsg.value = e instanceof Error ? e.message : "无法读取历史记录";
   }
@@ -70,6 +72,8 @@ function ratio(j: HistoryJob): string {
     <p class="aux">本机已用 {{ fmtBytes(store.diskUsedBytes) }} · 记录保留 {{ store.retentionDays === 0 ? "永久" : store.retentionDays + " 天" }}</p>
 
     <p v-if="errorMsg" class="notice notice--danger">{{ errorMsg }}</p>
+
+    <div v-if="cleanup" class="notice">已按保留策略删除 {{ cleanup.count }} 条旧记录。</div>
 
     <div v-if="jobs.length === 0" class="card" style="text-align: center">
       还没有记录，去首页上传第一段录音。

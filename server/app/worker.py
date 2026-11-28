@@ -172,10 +172,12 @@ def run_job(db_path: str, job_id: str, input_path: str, params: dict, cfg: dict,
     total_event_sec = sum(r["end_sec"] - r["start_sec"] for r in evs_rows)
     duration = dec.duration_sec
     buckets = [0.0] * 48
+    counts = [0] * 48
     for r in evs_rows:
         b = int((r["start_sec"] / duration) * 48)
         if 0 <= b < 48:
             buckets[b] += r["end_sec"] - r["start_sec"]
+            counts[b] += 1
     report = {
         "job_id": job_id,
         "engine": engine,
@@ -192,6 +194,7 @@ def run_job(db_path: str, job_id: str, input_path: str, params: dict, cfg: dict,
             "save_limited": save_limit > 0 and saved_sec >= save_limit,
         },
         "distribution_30min": [round(b, 1) for b in buckets],
+        "distribution_counts_30min": counts,
         "integrity": [dict(r) for r in db.list_integrity_flags(job_id)],
         "created_at": db.get_job(job_id)["created_at"],
     }

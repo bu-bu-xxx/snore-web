@@ -90,7 +90,7 @@ async function onRecalc(tier: string) {
 
       <div class="card">
         <Timeline :events="filteredEvents" :duration-sec="report.duration_sec" :sleep-time="sleepTime" @play="play" />
-        <Distribution :buckets="report.distribution_30min" :duration-sec="report.duration_sec" @select="onSelect" />
+        <Distribution :buckets="report.distribution_30min" :counts="report.distribution_counts_30min ?? []" :duration-sec="report.duration_sec" @select="onSelect" />
       </div>
 
       <h2>事件列表与复核</h2>

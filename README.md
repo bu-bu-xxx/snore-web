@@ -5,8 +5,9 @@
 ## 文档
 
 - [功能设计文档](docs/鼾声Web版-功能设计文档.md)（v1.1，只描述"用户能看到、能做什么"）
-- [项目启动设计提示词（工程侧）](docs/鼾声Web版-项目启动设计提示词.md)（v1.0 初稿，技术口径；冲突时数值以它为准）
-- [开发计划](docs/开发计划.md)（选型决策、里程碑、风险）
+- [项目启动设计提示词（工程侧）](docs/鼾声Web版-项目启动设计提示词.md)（v1.0，技术口径；冲突时数值以它为准）
+- [开发计划](docs/开发计划.md)（选型决策、里程碑状态、剩余事项）
+- [M1 实验记录](docs/M1实验记录.md)（标定数据与全部实测结果）
 
 ## 页面
 
@@ -22,11 +23,32 @@
 
 | 目录 | 用途 |
 | --- | --- |
-| `docs/` | 设计文档 |
-| `web/` | 浏览器端（5 个页面） |
-| `server/` | 服务端（上传、分析作业、报告接口） |
-| `config/` | 部署者配置样例（L1；真实配置不入库） |
-| `data/` | 运行时数据（记录与录音片段，不入库） |
-| `models/` | 鼾声检测模型文件（不入库） |
-| `scripts/` | 部署与维护脚本 |
-| `tests/` | 测试 |
+| `docs/` | 设计文档与实验记录 |
+| `web/` | Vue3 前端（5 页面，构建产物 `web/dist`） |
+| `server/` | FastAPI 后端 + 分析引擎（`snore_engine` 包 + `app` 包） |
+| `config/` | 部署者配置（L1）：复制 `deployer.example.conf` 为 `deployer.conf` 后修改 |
+| `data/` | 运行时数据：SQLite、上传暂存、作业产物（记录/片段），不入库 |
+| `models/` | `yamnet.tflite`（Apache-2.0）+ 类别映射表，不入库 |
+| `scripts/` | 实验/评估/同步/部署脚本 |
+
+## 运行（自托管）
+
+前置：Python 3.11、ffmpeg、`models/yamnet.tflite`、可选 `web/dist`（前端构建）。
+
+```bash
+cd server
+pip install -r requirements.txt          # numpy<2 / scipy / av / tflite-runtime / fastapi / uvicorn
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+或 Docker（构建前先在 `web/` 执行 `npm install && npm run build`）：
+
+```bash
+docker compose up -d --build
+```
+
+环境变量（可选）：`SNORE_ROOT`、`SNORE_CONFIG`（L1 配置文件路径）、`SNORE_DB`。
+
+## 实验约定
+
+所有测试与实验在服务器上执行（`ssh your-server`），本地不运行任何实验；本地只做代码编辑、版本控制与文档。

@@ -48,6 +48,12 @@ export interface ReportData {
     save_limited: boolean;
   };
   distribution_30min: number[];
+  distribution_counts_30min?: number[];
   integrity: { id: number; code: string; detail: string }[];
+  recalc?: {
+    note: string;
+    prev: { tier: string; event_count: number; total_event_sec: number };
+    now: { tier: string; event_count: number; total_event_sec: number };
+  };
   created_at: number;
 }

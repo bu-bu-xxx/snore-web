@@ -65,6 +65,10 @@ CREATE TABLE IF NOT EXISTS uploads (
     metadata_json TEXT DEFAULT '{}',
     created_at REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
 CREATE INDEX IF NOT EXISTS idx_events_job ON events(job_id);
 CREATE INDEX IF NOT EXISTS idx_clips_job ON clips(job_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_created ON jobs(created_at);
@@ -250,3 +254,23 @@ class DB:
     def delete_upload(self, upload_id: str) -> None:
         self.conn.execute("DELETE FROM uploads WHERE upload_id=?", (upload_id,))
         self.conn.commit()
+
+    # ---------- meta / 保留期 ----------
+    def get_meta(self, key: str) -> Optional[str]:
+        row = self.conn.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        return row["value"] if row else None
+
+    def set_meta(self, key: str, value: str) -> None:
+        self.conn.execute(
+            "INSERT INTO meta(key, value) VALUES(?,?)"
+            " ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, value),
+        )
+        self.conn.commit()
+
+    def expired_jobs(self, cutoff: float) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM jobs WHERE deleted_at IS NULL"
+            " AND status IN ('done','failed','canceled') AND created_at < ?",
+            (cutoff,),
+        ).fetchall()

@@ -110,10 +110,12 @@ def recalc_job(db_path: str, job_id: str, tier: str, root: str) -> dict:
     total_event_sec = sum(r["end_sec"] - r["start_sec"] for r in rows)
     duration = job["duration_sec"] or 0.0
     buckets = [0.0] * 48
+    counts = [0] * 48
     for r in rows:
         b = int((r["start_sec"] / duration) * 48) if duration else 0
         if 0 <= b < 48:
             buckets[b] += r["end_sec"] - r["start_sec"]
+            counts[b] += 1
     params["sensitivity"] = {"value": tier, "flag": "user", "locked": False}
     report = json.loads((job_root / "report.json").read_text(encoding="utf-8"))
     report["tier"] = tier
@@ -127,6 +129,7 @@ def recalc_job(db_path: str, job_id: str, tier: str, root: str) -> dict:
         "save_limited": save_limit > 0 and saved_sec >= save_limit,
     }
     report["distribution_30min"] = [round(b, 1) for b in buckets]
+    report["distribution_counts_30min"] = counts
     report["recalc"] = {
         "note": (
             "已按新参数重新整理事件（未重新分析音频）"

@@ -61,12 +61,24 @@ def _supervisor() -> None:
         time.sleep(2)
         db: DB = _state["db"]
         cfg: config_mod.DeployerConfig = _state["cfg"]
-        # 孤儿上传清理：超过 24 小时未完成的上传（文件 + 记录）
+        # 孤儿上传清理 + 保留期清理（F12）：超过 24h 未完成的上传 / 到期记录
         if time.time() - last_cleanup > 600:
             last_cleanup = time.time()
             for u in db.list_stale_uploads(86400):
                 (UPLOAD_DIR / u["upload_id"]).unlink(missing_ok=True)
                 db.delete_upload(u["upload_id"])
+            ret = cfg.get("retention_days")
+            if ret and int(ret) > 0:
+                cutoff = time.time() - int(ret) * 86400
+                expired = db.expired_jobs(cutoff)
+                if expired:
+                    for j in expired:
+                        db.mark_deleted(j["id"])
+                        shutil.rmtree(JOB_DIR / j["id"], ignore_errors=True)
+                    db.set_meta(
+                        "last_retention_cleanup",
+                        json.dumps({"count": len(expired), "at": time.time()}),
+                    )
         with _state["lock"]:
             # 先清理已结束的 worker 记录，再做并发上限检查（否则残留记录会堵住队列）
             for jid in list(_state["workers"]):
@@ -384,11 +396,15 @@ async def history() -> dict:
         d["event_total_sec"] = round(agg["s"], 1)
         d["integrity_count"] = flags
         jobs.append(d)
-    return {
+    out = {
         "retention_days": cfg.get("retention_days"),
         "disk_used_bytes": used,
         "jobs": jobs,
     }
+    cleanup_meta = db.get_meta("last_retention_cleanup")
+    if cleanup_meta:
+        out["last_retention_cleanup"] = json.loads(cleanup_meta)
+    return out
 
 
 @app.delete("/api/jobs/{job_id}")
