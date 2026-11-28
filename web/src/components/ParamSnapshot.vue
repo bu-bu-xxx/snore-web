@@ -1,7 +1,16 @@
 <script setup lang="ts">
+import { computed, ref } from "vue";
+import { useAppStore } from "../store";
 import type { ReportData } from "../types";
 
-defineProps<{ report: ReportData }>();
+const props = defineProps<{ report: ReportData }>();
+const emit = defineEmits<{ (e: "recalc", tier: string): void }>();
+
+const store = useAppStore();
+const newTier = ref(props.report.tier);
+
+const canRecalc = computed(() => store.config.allow_recalc?.value === true);
+const recalc = computed(() => (props.report as ReportData & { recalc?: { note: string; prev: { tier: string; event_count: number; total_event_sec: number }; now: { tier: string; event_count: number; total_event_sec: number } } }).recalc);
 
 const LABELS: Record<string, string> = {
   sensitivity: "灵敏度档位",
@@ -26,6 +35,10 @@ function fmt(k: string, v: string | number | boolean): string {
   if (k === "clip_save_limit_min") return v === 0 ? "不限" : `${v} 分钟`;
   return String(v);
 }
+
+function apply() {
+  if (newTier.value !== props.report.tier) emit("recalc", newTier.value);
+}
 </script>
 
 <template>
@@ -46,5 +59,25 @@ function fmt(k: string, v: string | number | boolean): string {
     <p class="aux" style="margin-bottom: 0">
       留白、合并间隔、保存上限、保留原始录音如需修改，需要重新上传。
     </p>
+
+    <template v-if="canRecalc">
+      <h2>调整并重算</h2>
+      <p class="aux">只改判定档位，重新整理事件；不会重新分析音频。</p>
+      <div class="row">
+        <div class="seg">
+          <button v-for="t in ['low', 'standard', 'high']" :key="t" :class="{ on: newTier === t }" @click="newTier = t">
+            {{ TIER[t] }}
+          </button>
+        </div>
+        <button class="btn btn-outline" :disabled="newTier === report.tier" @click="apply">应用</button>
+      </div>
+      <div v-if="recalc" class="notice" style="margin-top: 8px">
+        {{ recalc.note }}<br />
+        <span class="aux">
+          对比：{{ TIER[recalc.prev.tier] ?? recalc.prev.tier }}档 {{ Math.round(recalc.prev.total_event_sec / 60) }} 分钟 / {{ recalc.prev.event_count }} 段；
+          当前 {{ TIER[recalc.now.tier] ?? recalc.now.tier }}档 {{ Math.round(recalc.now.total_event_sec / 60) }} 分钟 / {{ recalc.now.event_count }} 段（均未校准）
+        </span>
+      </div>
+    </template>
   </div>
 </template>

@@ -207,6 +207,12 @@ class DB:
             "SELECT * FROM integrity_flags WHERE job_id=?", (job_id,)
         ).fetchall()
 
+    def replace_events_and_clips(self, job_id: str) -> None:
+        """F10 重算：删除该作业全部事件与片段行（复核已在调用方继承）。"""
+        self.conn.execute("DELETE FROM events WHERE job_id=?", (job_id,))
+        self.conn.execute("DELETE FROM clips WHERE job_id=?", (job_id,))
+        self.conn.commit()
+
     def get_clip(self, job_id: str, clip_id: int) -> Optional[sqlite3.Row]:
         return self.conn.execute(
             "SELECT * FROM clips WHERE id=? AND job_id=?", (clip_id, job_id)

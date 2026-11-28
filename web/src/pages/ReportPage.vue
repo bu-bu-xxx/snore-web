@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../api";
+import { useAppStore } from "../store";
 import type { EventItem, ReportData } from "../types";
 import OverviewCards from "../components/OverviewCards.vue";
 import IntegrityNotes from "../components/IntegrityNotes.vue";
@@ -13,6 +14,7 @@ import ParamSnapshot from "../components/ParamSnapshot.vue";
 
 const route = useRoute();
 const jobId = String(route.params.id);
+const store = useAppStore();
 
 const report = ref<ReportData | null>(null);
 const allEvents = ref<EventItem[]>([]);
@@ -54,6 +56,23 @@ function onSelect(start: number, end: number) {
 function onStats(s: Record<string, number>) {
   stats.value = s;
 }
+
+const recalcNote = ref("");
+async function onRecalc(tier: string) {
+  try {
+    await api.recalc(jobId, tier);
+    recalcNote.value = "已按新参数重新整理事件（未重新分析音频）";
+    await refresh();
+  } catch (e) {
+    errorMsg.value = e instanceof Error ? e.message : "重算失败";
+  }
+}
+
+async function refresh() {
+  report.value = await api.getReport(jobId);
+  const res = await api.getEvents(jobId, 0, 10000);
+  allEvents.value = res.events;
+}
 </script>
 
 <template>
@@ -88,7 +107,13 @@ function onStats(s: Record<string, number>) {
         <p class="aux" style="margin-bottom: 0">复核只覆盖你听过的片段，不代表整晚已确认。</p>
       </div>
 
-      <ParamSnapshot :report="report" />
+      <ParamSnapshot :report="report" @recalc="onRecalc" />
+      <div v-if="recalcNote" class="notice" style="border-left-color: var(--primary)">{{ recalcNote }}</div>
+
+      <div v-if="store.config.allow_export?.value !== false" class="row" style="margin: 12px 0">
+        <a class="btn btn-outline" :href="`/api/jobs/${jobId}/export.json`">导出报告 JSON</a>
+        <a class="btn btn-outline" :href="`/api/jobs/${jobId}/export.csv`">导出事件 CSV</a>
+      </div>
 
       <PlayerBar :clip-url="currentClip?.url ?? null" :event="currentClip?.ev ?? null" :sleep-time="sleepTime" />
     </template>

@@ -10,10 +10,15 @@ const json = async (r: Response) => {
     } catch {
       /* ignore */
     }
-    throw new Error(msg);
+    const err = new Error(msg) as Error & { status: number };
+    err.status = r.status;
+    throw err;
   }
   return r.json();
 };
+
+export const isAuthError = (e: unknown): boolean =>
+  !!e && typeof e === "object" && (e as { status?: number }).status === 401;
 
 export const api = {
   getConfig: () => fetch("/api/config").then(json),
@@ -40,6 +45,18 @@ export const api = {
       body: JSON.stringify({ review }),
     }).then(json),
   deleteJob: (id: string) => fetch(`/api/jobs/${id}`, { method: "DELETE" }).then(json),
+  recalc: (jobId: string, tier: string) =>
+    fetch(`/api/jobs/${jobId}/recalc`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tier }),
+    }).then(json),
+  auth: (password: string) =>
+    fetch("/api/auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    }).then(json),
   clipUrl: (jobId: string, clipId: number) => `/api/jobs/${jobId}/clips/${clipId}`,
 };
 

@@ -22,6 +22,7 @@ from typing import Any, Optional
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
+from . import auth as auth_mod
 from . import config as config_mod
 from .db import DB
 
@@ -31,7 +32,13 @@ DB_PATH = os.environ.get("SNORE_DB", str(ROOT / "data" / "snore.db"))
 UPLOAD_DIR = ROOT / "data" / "uploads"
 JOB_DIR = ROOT / "data" / "jobs"
 
-_state: dict[str, Any] = {"db": None, "cfg": None, "workers": {}, "lock": threading.Lock()}
+_state: dict[str, Any] = {
+    "db": None,
+    "cfg": None,
+    "workers": {},
+    "lock": threading.Lock(),
+    "auth": {"fails": 0, "locked_until": 0.0},
+}
 
 
 def _spawn_worker(job_id: str, input_path: str) -> None:
@@ -87,6 +94,53 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="鼾声 Web 版", lifespan=lifespan)
+
+
+# ============ F15 口令保护（可选，部署者配置 access_password 启用） ============
+
+@app.middleware("http")
+async def require_auth(request: Request, call_next):
+    cfg = _state.get("cfg")
+    pw = str(cfg.get("access_password") or "") if cfg else ""
+    path = request.url.path
+    needs = pw and (path.startswith("/api") or path.startswith("/files"))
+    is_auth_endpoint = path == "/api/auth" or path.startswith("/api/auth/")
+    is_health = path == "/api/health"
+    if needs and not is_auth_endpoint and not is_health:
+        token = request.cookies.get(auth_mod.COOKIE, "")
+        if not auth_mod.verify(token, pw):
+            return JSONResponse({"detail": "需要口令"}, status_code=401)
+    return await call_next(request)
+
+
+@app.post("/api/auth")
+async def authenticate(payload: dict) -> JSONResponse:
+    cfg = _cfg()
+    pw = str(cfg.get("access_password") or "")
+    if not pw:
+        return JSONResponse({"ok": True})
+    st = _state["auth"]
+    now = time.time()
+    if st["locked_until"] > now:
+        raise HTTPException(429, "尝试次数过多，请 15 分钟后再试")
+    if payload.get("password") != pw:
+        st["fails"] += 1
+        if st["fails"] >= auth_mod.LOCK_AFTER:
+            st["locked_until"] = now + auth_mod.LOCK_SECONDS
+            st["fails"] = 0
+            raise HTTPException(429, "尝试次数过多，请 15 分钟后再试")
+        raise HTTPException(401, "口令不正确")
+    st["fails"] = 0
+    token = auth_mod.sign(pw, int(now) + auth_mod.TTL_SECONDS)
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(
+        auth_mod.COOKIE,
+        token,
+        max_age=auth_mod.TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+    )
+    return resp
 
 
 def _db() -> DB:
@@ -351,6 +405,34 @@ async def delete_job(job_id: str) -> dict:
 @app.get("/api/config")
 async def effective_config() -> dict:
     return config_mod.user_visible_config(_cfg())
+
+
+@app.post("/api/jobs/{job_id}/recalc")
+async def recalc_job(job_id: str, payload: dict) -> dict:
+    """F10 调整参数并重算：仅阈值/档位类参数，复用窗口分数缓存（不重新分析音频）。"""
+    import subprocess as sp
+
+    row = _db().get_job(job_id)
+    if row is None:
+        raise HTTPException(404, "这条记录已删除")
+    if not _cfg().get("allow_recalc"):
+        raise HTTPException(403, "部署者已关闭调整重算")
+    tier = payload.get("tier")
+    if tier not in ("low", "standard", "high"):
+        raise HTTPException(400, "档位须为 low / standard / high")
+    if row["status"] != "done":
+        raise HTTPException(409, f"作业状态: {row['status']}")
+    log = JOB_DIR / job_id / "recalc.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "ab") as f:
+        f.write(f"\n--- recalc {time.time()} tier={tier} ---\n".encode())
+        sp.Popen(
+            [sys.executable, "-m", "app.recalc", str(DB_PATH), job_id, tier, str(ROOT)],
+            cwd=str(ROOT / "server"),
+            stdout=f,
+            stderr=f,
+        )
+    return {"ok": True, "note": "已开始按新参数重新整理事件（未重新分析音频）"}
 
 
 @app.get("/api/jobs/{job_id}/export.json")
