@@ -54,8 +54,12 @@ def dsp_scores(
     sr: int = SAMPLE_RATE,
     win: int = WINDOW_SAMPLES,
     hop: int = HOP_SAMPLES,
+    progress_cb=None,
 ) -> np.ndarray:
-    """返回逐窗 DSP 分数（0–1），窗口网格与 YAMNet 打分一致。"""
+    """返回逐窗 DSP 分数（0–1），窗口网格与 YAMNet 打分一致。
+
+    progress_cb(done, total)：每 600 窗回调一次。
+    """
     n = samples.size
     if n < win:
         return np.zeros(0, dtype=np.float64)
@@ -84,4 +88,6 @@ def dsp_scores(
         c = int(((i * hop) / sr) / ENV_HOP_SEC)
         score_p = _periodicity_score(env[max(0, c - ctx) : c + ctx], ENV_HOP_SEC)
         scores[i] = 0.5 * score_e + 0.5 * score_p
+        if progress_cb is not None and (i + 1) % 600 == 0:
+            progress_cb(i + 1, n_win)
     return scores

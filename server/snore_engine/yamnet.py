@@ -90,8 +90,11 @@ class YamnetScorer:
         self.inp = self.interp.get_input_details()[0]
         self.out = self.interp.get_output_details()[0]
 
-    def score(self, samples: np.ndarray) -> np.ndarray:
-        """返回逐窗 Snoring 分数（长度 = 窗口数，窗口起点 t = i * 0.4875s）。"""
+    def score(self, samples: np.ndarray, progress_cb=None) -> np.ndarray:
+        """返回逐窗 Snoring 分数（长度 = 窗口数，窗口起点 t = i * 0.4875s）。
+
+        progress_cb(done, total)：每处理一个批次回调一次（检查点/进度用）。
+        """
         n = samples.size
         if n < self.win:
             return np.zeros(0, dtype=np.float32)
@@ -110,6 +113,8 @@ class YamnetScorer:
             self.interp.invoke()
             out = self.interp.get_tensor(self.out["index"])  # [B, 521]
             scores[s:e] = out[:, self.snoring_index]
+            if progress_cb is not None:
+                progress_cb(e, n_win)
         return scores
 
 
