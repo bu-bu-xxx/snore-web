@@ -1,0 +1,64 @@
+# ============ 依赖 ============
+node_modules/
+.pnpm-store/
+.yarn/
+
+# ============ Python（服务端 / 模型侧）============
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ============ 构建与产物 ============
+dist/
+build/
+out/
+.next/
+.vite/
+*.tsbuildinfo
+coverage/
+htmlcov/
+
+# ============ 运行时数据（隐私：录音与报告一律不入库）============
+data/*
+!data/.gitkeep
+uploads/
+temp/
+tmp/
+logs/
+*.log
+
+# ============ 模型文件（体积大，按部署渠道单独分发）============
+models/*
+!models/.gitkeep
+
+# ============ 录音文件（防止误提交整夜录音；测试用小夹具可用 git add -f）============
+*.m4a
+*.wav
+*.mp3
+*.aac
+*.ogg
+*.flac
+*.opus
+
+# ============ 部署者真实配置（可能含口令，不入库；只提交样例）============
+config/*.conf
+!config/*.example.conf
+
+# ============ 环境与密钥 ============
+.env
+.env.*
+!.env.example
+
+# ============ 系统与编辑器 ============
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
