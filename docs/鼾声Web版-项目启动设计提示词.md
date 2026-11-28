@@ -178,3 +178,5 @@ web/src/
 - 服务器连接方式：`ssh your-server`（SSH 别名）。
 - 本地仅用于：代码编辑、版本控制（git）、文档。
 - 数据集与模型权重需在服务器上可用；本地 `data/datasets/` 中的副本仅用于传输与留档，不在本地跑实验。
+- 服务器环境：AutoDL 容器（32 核 / 251GB / 数据盘 `/root/autodl-tmp` 50GB / 无 GPU，纯 CPU 推理）；Python 用 conda 环境 `snore`（python 3.11），ffmpeg 4.4 已装；实验目录 `/root/autodl-tmp/snore-web/`。
+- **服务器访问 GitHub / HuggingFace 需走 AutoDL 学术加速**（参照 [官方文档](https://autodl.com/docs/network_turbo/)）：终端里先 `source /etc/network_turbo`（对 github.com、huggingface.co 生效），用完后 `unset http_proxy && unset https_proxy`；备选镜像：HuggingFace 用 `https://hf-mirror.com/`，GitHub 用 ghproxy.link。
