@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useAppStore } from "./store";
 
 const store = useAppStore();
 const pw = ref("");
+
+// 任何页面（尤其直接打开/刷新报告页）都需要配置（重算/导出开关），在应用启动时加载一次。
+onMounted(() => {
+  if (!Object.keys(store.config).length) void store.loadConfig().catch(() => {});
+});
 
 async function submit() {
   await store.login(pw.value);

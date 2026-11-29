@@ -176,10 +176,16 @@ class DB:
 
     def list_events(self, job_id: str, limit: int = 5000, offset: int = 0) -> list[sqlite3.Row]:
         return self.conn.execute(
-            "SELECT e.*, c.missing AS clip_missing"
+            "SELECT e.*, c.missing AS clip_missing,"
+            " c.start_sec AS clip_start_sec, c.end_sec AS clip_end_sec"
             " FROM events e LEFT JOIN clips c ON c.id = e.clip_id"
             " WHERE e.job_id=? ORDER BY e.seq LIMIT ? OFFSET ?",
             (job_id, limit, offset),
+        ).fetchall()
+
+    def list_clips(self, job_id: str) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM clips WHERE job_id=? ORDER BY id", (job_id,)
         ).fetchall()
 
     def count_events(self, job_id: str) -> int:
@@ -217,6 +223,15 @@ class DB:
         """F10 重算：删除该作业全部事件与片段行（复核已在调用方继承）。"""
         self.conn.execute("DELETE FROM events WHERE job_id=?", (job_id,))
         self.conn.execute("DELETE FROM clips WHERE job_id=?", (job_id,))
+        self.conn.commit()
+
+    def replace_events_keep_clips(self, job_id: str) -> None:
+        """F10 重算（原始录音已删除时）：只重建事件行，保留已有片段行/文件。
+
+        这样重算不会把已有回听片段删掉；新事件按时间重叠映射到旧片段，
+        映射不到的事件显示"未保存录音，仅统计"。
+        """
+        self.conn.execute("DELETE FROM events WHERE job_id=?", (job_id,))
         self.conn.commit()
 
     def get_clip(self, job_id: str, clip_id: int) -> Optional[sqlite3.Row]:

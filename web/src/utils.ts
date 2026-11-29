@@ -8,6 +8,33 @@ export function fmtDuration(sec: number): string {
   return `${m} 分钟`;
 }
 
+/**
+ * 时长人性化（不足 1 分钟按秒显示，避免 10.7 秒被四舍五入成 "0 分钟"）：
+ * X 秒 / X 分 Y 秒 / X 小时 Y 分钟
+ */
+export function fmtDurationHuman(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s} 秒`;
+  if (s < 3600) {
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return r ? `${m} 分 ${r} 秒` : `${m} 分钟`;
+  }
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return m ? `${h} 小时 ${m} 分钟` : `${h} 小时`;
+}
+
+/** 分布图每根柱代表的时长（用于标题）：30 分钟 / 32 秒 / 1.5 小时 */
+export function fmtBucketSpan(sec: number): string {
+  if (sec >= 3600) {
+    const h = Math.round((sec / 3600) * 10) / 10;
+    return `${h} 小时`;
+  }
+  if (sec >= 60) return `${Math.round(sec / 60)} 分钟`;
+  return `${Math.round(sec)} 秒`;
+}
+
 /** 分钟数展示：不限（0）/ X 分钟 / X 小时 / X 小时 Y 分钟（用于配置里的时长上下限） */
 export function fmtMinutes(min: number, zeroText = "不限"): string {
   const total = Math.round(min);
@@ -32,6 +59,15 @@ export function fmtEngine(engine: string | null | undefined): string {
 /** hh:mm:ss（录音内时间） */
 export function fmtClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
+  const hh = String(Math.floor(s / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
+
+/** hh:mm:ss（四舍五入到秒，用于展示分桶/筛选的起止边界） */
+export function fmtClockRound(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
   const hh = String(Math.floor(s / 3600)).padStart(2, "0");
   const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
   const ss = String(s % 60).padStart(2, "0");

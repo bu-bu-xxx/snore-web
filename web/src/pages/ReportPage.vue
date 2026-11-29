@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { api } from "../api";
 import { useAppStore } from "../store";
+import { fmtClock, fmtClockRound } from "../utils";
 import type { EventItem, ReportData } from "../types";
 import OverviewCards from "../components/OverviewCards.vue";
 import IntegrityNotes from "../components/IntegrityNotes.vue";
@@ -20,8 +21,28 @@ const report = ref<ReportData | null>(null);
 const allEvents = ref<EventItem[]>([]);
 const errorMsg = ref("");
 const currentClip = ref<{ url: string; ev: EventItem } | null>(null);
+/** 播放器当前在整晚录音里的位置（秒），用于时间轴上的播放指示线 */
+const playhead = ref<number | null>(null);
 const filter = ref<{ start: number; end: number } | null>(null);
 const stats = ref<Record<string, number>>({});
+
+const configLoaded = computed(() => Object.keys(store.config).length > 0);
+
+/** 分布图每根柱代表的时长：新报告由后端给（按总时长灵活划分），旧报告按 时长/柱数 推算 */
+const bucketSec = computed(() => {
+  const r = report.value;
+  if (!r) return 0;
+  const n = r.distribution_30min?.length || 0;
+  if (r.distribution_bucket_sec && r.distribution_bucket_sec > 0) return r.distribution_bucket_sec;
+  return n > 0 ? r.duration_sec / n : 0;
+});
+
+/** 当前回听片段里合并了几段事件 */
+const clipEventCount = computed(() => {
+  const c = currentClip.value;
+  if (!c) return 0;
+  return allEvents.value.filter((e) => e.clip_id === c.ev.clip_id).length;
+});
 
 const sleepTime = computed(() => {
   const v = report.value?.params?.sleep_time?.value;
@@ -47,6 +68,11 @@ onMounted(async () => {
 function play(ev: EventItem) {
   if (!ev.clip_id) return;
   currentClip.value = { url: api.clipUrl(jobId, ev.clip_id), ev };
+  playhead.value = ev.start_sec;
+}
+
+function onPlaybackProgress(position: number) {
+  playhead.value = position;
 }
 
 function onSelect(start: number, end: number) {
@@ -71,6 +97,9 @@ async function onRecalc(tier: string) {
     recalcKey.value++;
     const res = await api.getEvents(jobId, 0, 10000);
     allEvents.value = res.events;
+    // 重算后旧的事件/片段引用可能已变化，清掉当前回听与播放位置
+    currentClip.value = null;
+    playhead.value = null;
   } catch (e) {
     errorMsg.value = e instanceof Error ? e.message : "重算失败";
   }
@@ -89,13 +118,13 @@ async function onRecalc(tier: string) {
       <IntegrityNotes :report="report" />
 
       <div class="card">
-        <Timeline :events="filteredEvents" :duration-sec="report.duration_sec" :sleep-time="sleepTime" @play="play" />
-        <Distribution :buckets="report.distribution_30min" :counts="report.distribution_counts_30min ?? []" :duration-sec="report.duration_sec" @select="onSelect" />
+        <Timeline :events="filteredEvents" :duration-sec="report.duration_sec" :sleep-time="sleepTime" :playhead="playhead" @play="play" />
+        <Distribution :buckets="report.distribution_30min" :counts="report.distribution_counts_30min ?? []" :duration-sec="report.duration_sec" :bucket-sec="bucketSec" @select="onSelect" />
       </div>
 
       <h2>事件列表与复核</h2>
       <div v-if="filter" class="notice">
-        当前按分布图筛选：从 {{ Math.floor(filter.start / 3600) }} 小时 {{ Math.floor((filter.start % 3600) / 60) }} 分起的 30 分钟
+        当前按分布图筛选：整晚录音 {{ fmtClockRound(filter.start) }} – {{ fmtClockRound(filter.end) }}
         <button class="btn btn-text" @click="filter = null">清除筛选</button>
       </div>
       <EventList :key="recalcKey" :job-id="jobId" :filter="filter" @play="play" @stats="onStats" />
@@ -112,12 +141,18 @@ async function onRecalc(tier: string) {
       <ParamSnapshot :report="report" @recalc="onRecalc" />
       <div v-if="recalcNote" class="notice" style="border-left-color: var(--primary)">{{ recalcNote }}</div>
 
-      <div v-if="store.config.allow_export?.value !== false" class="row" style="margin: 12px 0">
+      <div v-if="configLoaded && store.config.allow_export?.value !== false" class="row" style="margin: 12px 0">
         <a class="btn btn-outline" :href="`/api/jobs/${jobId}/export.json`">导出报告 JSON</a>
         <a class="btn btn-outline" :href="`/api/jobs/${jobId}/export.csv`">导出事件 CSV</a>
       </div>
 
-      <PlayerBar :clip-url="currentClip?.url ?? null" :event="currentClip?.ev ?? null" :sleep-time="sleepTime" />
+      <PlayerBar
+        :clip-url="currentClip?.url ?? null"
+        :event="currentClip?.ev ?? null"
+        :sleep-time="sleepTime"
+        :clip-event-count="clipEventCount"
+        @progress="onPlaybackProgress"
+      />
     </template>
 
     <p v-if="errorMsg" class="notice notice--danger">{{ errorMsg }}</p>

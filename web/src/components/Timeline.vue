@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import * as echarts from "echarts";
 import type { EventItem } from "../types";
 import { fmtClock } from "../utils";
@@ -8,6 +8,8 @@ const props = defineProps<{
   events: EventItem[];
   durationSec: number;
   sleepTime?: string | null;
+  /** 正在播放的整晚录音位置（秒）；null 时隐藏指示线 */
+  playhead?: number | null;
 }>();
 
 const emit = defineEmits<{ (e: "play", ev: EventItem): void }>();
@@ -40,6 +42,18 @@ function clockTick(sec: number): string {
   }
   return fmtClock(sec);
 }
+
+/** 播放位置在当前缩放窗口中的比例（0–1）；不在窗口内时隐藏指示线 */
+const playheadFrac = computed(() => {
+  const p = props.playhead;
+  if (p === null || p === undefined || !props.durationSec) return null;
+  const start = t0();
+  const span = props.durationSec - start;
+  if (span <= 0) return null;
+  const frac = (p - start) / span;
+  if (frac < -0.002 || frac > 1.002) return null;
+  return Math.min(1, Math.max(0, frac));
+});
 
 function render() {
   if (!chart || !props.durationSec) return;
@@ -123,7 +137,14 @@ onBeforeUnmount(() => chart?.dispose());
     </div>
     <!-- 图表容器必须常驻：之前用 v-if/v-else 时，挂载瞬间 events 还是空的，
          导致 echarts 从未初始化，时间轴整块空白。空状态用下面这行提示表达。 -->
-    <div ref="el" class="chart"></div>
+    <div class="chart-wrap">
+      <div ref="el" class="chart"></div>
+      <div v-if="playheadFrac !== null" class="chart-overlay">
+        <div class="playhead" :style="{ left: `${(playheadFrac * 100).toFixed(3)}%` }">
+          <span class="playhead-label">{{ fmtClock(playhead ?? 0) }}</span>
+        </div>
+      </div>
+    </div>
     <p v-if="events.length === 0" class="aux">本晚未检测到疑似鼾声</p>
     <p class="aux">点击色块回听该片段。色块深浅表示峰值分数高低。</p>
   </div>

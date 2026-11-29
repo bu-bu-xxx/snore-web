@@ -128,6 +128,16 @@ table.config th { color: var(--text-secondary); font-weight: normal; }
 /* 时间轴/分布图容器 */
 .chart { width: 100%; height: 120px; margin: 8px 0; }
 
+/* 时间轴上的播放指示线（跟随播放位置滑动；只覆盖绘图区，不挡点击） */
+.chart-wrap { position: relative; }
+.chart-overlay { position: absolute; left: 8px; right: 8px; top: 6px; bottom: 22px; pointer-events: none; }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #e03131; }
+.playhead-label {
+  position: absolute; top: -6px; left: 50%; transform: translate(-50%, -100%);
+  font-size: 11px; line-height: 1; padding: 2px 4px; border-radius: 4px;
+  background: #e03131; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
 /* 报告页固定播放器 */
 .player {
   position: fixed;

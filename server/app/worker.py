@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np  # noqa: E402
 
 from app.db import DB  # noqa: E402
+from app.distribution import fill_distribution  # noqa: E402
 from snore_engine import audio, constants, dsp, events, yamnet  # noqa: E402
 
 STAGE_PREFIX = {1: (0, 20), 2: (20, 80), 3: (80, 95), 4: (95, 100)}
@@ -171,13 +172,7 @@ def run_job(db_path: str, job_id: str, input_path: str, params: dict, cfg: dict,
     evs_rows = db.list_events(job_id, limit=100000)
     total_event_sec = sum(r["end_sec"] - r["start_sec"] for r in evs_rows)
     duration = dec.duration_sec
-    buckets = [0.0] * 48
-    counts = [0] * 48
-    for r in evs_rows:
-        b = int((r["start_sec"] / duration) * 48)
-        if 0 <= b < 48:
-            buckets[b] += r["end_sec"] - r["start_sec"]
-            counts[b] += 1
+    buckets, counts, bucket_sec = fill_distribution(evs_rows, duration)
     report = {
         "job_id": job_id,
         "engine": engine,
@@ -195,6 +190,8 @@ def run_job(db_path: str, job_id: str, input_path: str, params: dict, cfg: dict,
         },
         "distribution_30min": [round(b, 1) for b in buckets],
         "distribution_counts_30min": counts,
+        "distribution_bucket_sec": round(bucket_sec, 3),
+        "original_available": True,
         "integrity": [dict(r) for r in db.list_integrity_flags(job_id)],
         "created_at": db.get_job(job_id)["created_at"],
     }

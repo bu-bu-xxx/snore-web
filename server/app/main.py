@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from . import auth as auth_mod
 from . import config as config_mod
 from .db import DB
+from .distribution import fill_distribution
 
 ROOT = Path(os.environ.get("SNORE_ROOT", str(Path(__file__).resolve().parents[2])))
 CFG_PATH = os.environ.get("SNORE_CONFIG", str(ROOT / "config" / "deployer.conf"))
@@ -344,8 +345,20 @@ async def get_report(job_id: str) -> dict:
         raise HTTPException(409, f"作业状态: {row['status']}")
     report_file = JOB_DIR / job_id / "report.json"
     if report_file.exists():
-        return json.loads(report_file.read_text(encoding="utf-8"))
-    return {"job_id": job_id, "status": "done"}
+        data = json.loads(report_file.read_text(encoding="utf-8"))
+        # 旧报告没有 distribution_bucket_sec：按新版"时长灵活分桶"规则现场重算分布，
+        # 让老记录的柱子宽度、刻度、点击筛选也和录音时长一致。
+        if not data.get("distribution_bucket_sec"):
+            duration = float(data.get("duration_sec") or row["duration_sec"] or 0.0)
+            rows = _db().list_events(job_id, limit=1000000)
+            buckets, counts, span = fill_distribution(rows, duration)
+            data["distribution_30min"] = [round(b, 1) for b in buckets]
+            data["distribution_counts_30min"] = counts
+            data["distribution_bucket_sec"] = round(span, 3)
+        # 重算时是否还能重新切片（原始录音分析完默认会删，重算就不能重建片段了）
+        data["original_available"] = bool(row["original_path"]) and Path(row["original_path"]).exists()
+        return data
+    return {"job_id": job_id, "status": "done", "original_available": False}
 
 
 @app.get("/api/jobs/{job_id}/events")

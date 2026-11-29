@@ -3,7 +3,7 @@ import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api } from "../api";
 import { useAppStore } from "../store";
-import { fmtBytes, fmtDate, fmtDuration, fmtRatio } from "../utils";
+import { fmtBytes, fmtDate, fmtDurationHuman, fmtRatio } from "../utils";
 
 const router = useRouter();
 const store = useAppStore();
@@ -91,8 +91,8 @@ function ratio(j: HistoryJob): string {
         {{ j.filename }}
       </p>
       <div class="row" style="flex-wrap: wrap; margin-top: 6px">
-        <span class="aux">有效时长 {{ j.duration_sec ? fmtDuration(j.duration_sec) : "—" }}</span>
-        <span class="aux">疑似 {{ j.event_total_sec != null ? fmtDuration(j.event_total_sec) : "—" }}</span>
+        <span class="aux">有效时长 {{ j.duration_sec ? fmtDurationHuman(j.duration_sec) : "—" }}</span>
+        <span class="aux">疑似 {{ j.event_total_sec != null ? fmtDurationHuman(j.event_total_sec) : "—" }}</span>
         <span class="aux">占比 {{ ratio(j) }}</span>
         <span v-if="j.integrity_count" class="aux" style="color: var(--warn)">异常提示 {{ j.integrity_count }} 条</span>
       </div>

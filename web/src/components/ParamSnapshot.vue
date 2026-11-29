@@ -11,6 +11,7 @@ const store = useAppStore();
 const newTier = ref(props.report.tier);
 
 const canRecalc = computed(() => store.config.allow_recalc?.value === true);
+const originalAvailable = computed(() => props.report.original_available !== false);
 const recalc = computed(() => (props.report as ReportData & { recalc?: { note: string; prev: { tier: string; event_count: number; total_event_sec: number }; now: { tier: string; event_count: number; total_event_sec: number } } }).recalc);
 
 const LABELS: Record<string, string> = {
@@ -68,6 +69,9 @@ function apply() {
     <template v-if="canRecalc">
       <h2>调整并重算</h2>
       <p class="aux">只改判定档位，重新整理事件；不会重新分析音频。</p>
+      <p v-if="!originalAvailable" class="aux" style="color: var(--warn)">
+        原始录音已删除：重算会保留已有回听片段，但新增事件可能没有回听片段。
+      </p>
       <div class="row">
         <div class="seg">
           <button v-for="t in ['low', 'standard', 'high']" :key="t" :class="{ on: newTier === t }" @click="newTier = t">
