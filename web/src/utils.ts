@@ -8,6 +8,16 @@ export function fmtDuration(sec: number): string {
   return `${m} 分钟`;
 }
 
+/** 分钟数展示：不限（0）/ X 分钟 / X 小时 / X 小时 Y 分钟（用于配置里的时长上下限） */
+export function fmtMinutes(min: number, zeroText = "不限"): string {
+  const total = Math.round(min);
+  if (!total || total <= 0) return zeroText;
+  if (total < 60) return `${total} 分钟`;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m ? `${h} 小时 ${m} 分钟` : `${h} 小时`;
+}
+
 /** hh:mm:ss（录音内时间） */
 export function fmtClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));

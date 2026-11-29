@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api } from "../api";
+import { useAppStore } from "../store";
+import { fmtMinutes } from "../utils";
 import Uploader from "../components/Uploader.vue";
 import ParamsPanel from "../components/ParamsPanel.vue";
 
 const router = useRouter();
+const store = useAppStore();
 // 录音指引用 <details> 原生折叠：只读它自身的 open 状态，不用响应式 :open 绑定，
 // 否则“Vue 改 open → details 派发 toggle → 又改状态 → 再改 open”会来回抖动。
 const guideEl = ref<HTMLDetailsElement | null>(null);
@@ -14,15 +17,24 @@ const busy = ref(false);
 const errorMsg = ref("");
 const paramsPanel = ref<InstanceType<typeof ParamsPanel>>();
 
-const guide = [
+// 时长上下限来自部署者配置（config/deployer.conf：min_duration_min / max_duration_min，单位分钟）
+const durationHint = computed(() => {
+  const lo = Number(store.config["min_duration_min"]?.value ?? 10);
+  const hi = Number(store.config["max_duration_min"]?.value ?? 840);
+  return lo > 0 ? `${fmtMinutes(lo)}–${fmtMinutes(hi)}` : `最长 ${fmtMinutes(hi)}`;
+});
+
+const guide = computed(() => [
   "用什么录：手机自带录音机；m4a/wav 最佳，mp3/aac/ogg 也可。",
   "放在哪：床头 0.5–1.5 米，麦克风朝上，避开被褥摩擦与空调直吹。",
   "怎么设置：飞行模式、插电、关省电限制、勿扰。",
-  "录多久：整夜一次录完；单文件 10 分钟–14 小时（以部署者配置为准）。",
-];
+  `录多久：整夜一次录完；单文件 ${durationHint.value}（以部署者配置为准）。`,
+]);
 
 onMounted(() => {
   if (guideEl.value) guideEl.value.open = localStorage.getItem("snore_guide") !== "0";
+  // 首页也要拿到配置，才能显示实际生效的时长上下限（说明页同样会加载）。
+  if (!Object.keys(store.config).length) void store.loadConfig().catch(() => {});
 });
 
 function onGuideToggle() {
@@ -31,7 +43,7 @@ function onGuideToggle() {
 
 async function copyGuide() {
   try {
-    await navigator.clipboard.writeText(guide.join("\n"));
+    await navigator.clipboard.writeText(guide.value.join("\n"));
   } catch {
     /* ignore */
   }

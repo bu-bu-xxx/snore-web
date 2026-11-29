@@ -49,6 +49,17 @@ docker compose up -d --build
 
 环境变量（可选）：`SNORE_ROOT`、`SNORE_CONFIG`（L1 配置文件路径）、`SNORE_DB`。
 
+配置文件 `config/deployer.conf`（参照 `deployer.example.conf`）：**修改后需重启服务生效**（v1 不做热重载）。与录音限制相关的键：
+
+| 键 | 单位 | 含义 |
+| --- | --- | --- |
+| `min_duration_min` | 分钟 | 单文件时长下限，默认 10；`0` = 不限（仅建议测试时用） |
+| `max_duration_min` | 分钟 | 单文件时长上限，默认 840（14 小时） |
+| `max_file_mb` | MB | 单文件大小上限，默认 2048 |
+| `allowed_formats` | 逗号分隔 | 允许的音频格式，默认 `m4a,wav,mp3,aac,ogg` |
+
+说明页（`/about`）与首页录音指引会显示当前生效的时长上下限。
+
 ## 实验约定
 
 所有测试与实验在服务器上执行（`ssh your-server`），本地不运行任何实验；本地只做代码编辑、版本控制与文档。

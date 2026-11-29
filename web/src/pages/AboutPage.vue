@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { useAppStore } from "../store";
+import { fmtMinutes } from "../utils";
 
 const store = useAppStore();
 
@@ -14,8 +15,8 @@ const LABELS: Record<string, string> = {
   retention_days: "记录保留天数",
   keep_original: "默认保留原始录音",
   max_file_mb: "单文件大小上限（MB）",
-  min_duration_min: "录音时长下限（分钟）",
-  max_duration_min: "录音时长上限（分钟）",
+  min_duration_min: "录音时长下限",
+  max_duration_min: "录音时长上限",
   allowed_formats: "允许的文件格式",
   allow_export: "允许导出报告",
   allow_review: "允许复核标记",
@@ -29,6 +30,7 @@ function fmt(k: string, v: string | number | boolean): string {
   if (k === "sensitivity") return ({ low: "低", standard: "标准", high: "高" } as Record<string, string>)[String(v)] ?? String(v);
   if (k === "retention_days") return v === 0 ? "永久" : `${v} 天`;
   if (k === "clip_save_limit_min") return v === 0 ? "不限" : `${v} 分钟`;
+  if (k === "min_duration_min" || k === "max_duration_min") return fmtMinutes(Number(v));
   if (k === "access_password") return v ? "已启用" : "未启用";
   return String(v);
 }
