@@ -1,11 +1,13 @@
 # 鼾声记录 · snore-web
 
-用手机录下整夜声音，在浏览器里上传，自动找出**疑似鼾声**的时段——给出时长、占比、整夜分布，以及**可以逐段回听并复核**的片段。
+用手机录下整夜声音，上传后自动找出**疑似鼾声**的时段——给出时长、占比和整夜分布，还能逐段回听、按自己的听感纠正判断。
 
 自托管 · 无需注册 · 录音只留在你自己的机器上。
 
 <p align="center">
-  <img src="docs/images/hero-report.png" width="640" alt="报告页：疑似鼾声统计、完整性提示与整夜时间轴">
+  <img src="docs/images/home.png" width="360" alt="首页：录音指引、上传录音与本次参数">
+  <br>
+  <sub>睡前放好手机录音，第二天上传，点「开始分析」</sub>
 </p>
 
 <p align="center">
@@ -17,79 +19,45 @@
   <img alt="License" src="https://img.shields.io/badge/license-MIT-blue">
 </p>
 
-> 下面的截图使用一段 **2 分钟的自录样本**演示（音频本身不入库，见 [隐私设计](#隐私设计)）。
-
 ---
 
-## 功能展示
+## 功能
 
-### 1 · 录音指引、上传与本次参数
-
-<p align="center">
-  <img src="docs/images/feature-upload.png" width="380" alt="首页：录音指引、选择文件、本次参数">
-</p>
-
-- **① 录音指引**：怎么录、放哪、录多久，一键复制清单。
-- **② 上传录音**：m4a / wav / mp3 / aac / ogg，断点续传（刷新页面、重启服务都能接着传）。
-- **③ 本次参数**：灵敏度、保存上限、留白等可在分析前调整；也可以由部署者锁定。
-
-### 2 · 上传完成后再「开始分析」
-
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="docs/images/feature-confirm.png" width="340" alt="上传完成，等待点击开始分析"></td>
-    <td align="center" width="50%"><img src="docs/images/feature-progress.png" width="340" alt="四阶段分析进度"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>上传完成不会自动分析：点「开始分析」才开始，参数在点击时定格</sub></td>
-    <td align="center"><sub>四阶段进度（准备音频 → 识别声音 → 整理片段 → 生成报告），离开页面不影响分析</sub></td>
-  </tr>
-</table>
-
-### 3 · 整夜时间轴与分布图
+### 自动分析，看得见进度
 
 <p align="center">
-  <img src="docs/images/feature-timeline.png" width="420" alt="完整性提示、整夜时间轴与分布直方图">
+  <img src="docs/images/progress.png" width="340" alt="分析进度：四阶段与进度条">
 </p>
 
-- **① 完整性提示**：削波、电平过低、长段静音、时长不符等，提醒你这晚的录音质量。
-- **② 整夜时间轴**：每个色块是一段疑似鼾声，颜色深浅表示峰值分数，点击即可回听；支持全夜 / 2 小时 / 1 小时缩放。
-- **③ 分布直方图**：按录音时长自动分桶，看集中在哪个时段；点柱子可筛选下方事件列表。
+上传后自动完成 **准备音频 → 识别声音 → 整理片段 → 生成报告** 四个阶段；进度只增不减，分析期间可以离开页面，回来继续看。
 
-### 4 · 事件回听与人工复核
+### 一份能听、能改的疑似鼾声报告
 
 <p align="center">
-  <img src="docs/images/feature-events.png" width="380" alt="事件列表：回听、复核标记与固定播放器">
+  <img src="docs/images/report.png" width="440" alt="疑似鼾声报告：统计卡片、整夜时间轴、分布图、事件列表与回听复核">
 </p>
 
-- **① 回听**：每个事件都能直接播放对应片段（含前后留白，支持区间播放与 ±5 秒跳转）。
-- **② 复核标记**：是鼾声 / 不是鼾声 / 不确定——按你的实际听感纠正模型的判断。
-- **③ 固定播放器**：显示录音内时间、片段区间、包含几段事件与峰值分数。
+一页给全：
 
-### 5 · 历史记录、配置与深色模式
+- **结论数字**：有效监测时长、疑似鼾声累计时长、占比、事件段数；
+- **整夜时间轴**：色块深浅表示峰值分数，点击即可回听，支持全夜 / 2 小时 / 1 小时缩放；
+- **分布图**：按录音时长自动分桶，看集中在哪个时段，点柱子可筛选下方事件；
+- **逐段回听与复核**：每个事件都能播放对应片段，并标记「是鼾声 / 不是鼾声 / 不确定」；
+- **可带走**：报告导出 JSON、事件导出 CSV；也能按档位调参重算（不重新分析音频）。
 
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="docs/images/feature-history.png" width="340" alt="历史记录：有效时长、疑似时长、占比"></td>
-    <td align="center" width="50%"><img src="docs/images/feature-config.png" width="340" alt="说明页：当前生效配置（只读）"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>历史记录：时长短于 1 分钟也显示秒级；可按保留期自动清理、随时删除</sub></td>
-    <td align="center"><sub>说明页展示部署者配置（灵敏度、时长限制、保留期、口令…），普通使用者无需改配置</sub></td>
-  </tr>
-</table>
+### 每晚记录自动汇总
 
 <p align="center">
-  <img src="docs/images/feature-dark.png" width="300" alt="深色模式下的报告页">
-  <br>
-  <sub>深色模式：跟随系统，无需设置</sub>
+  <img src="docs/images/history.png" width="320" alt="历史记录：每晚的疑似鼾声时长与占比">
 </p>
+
+每晚一条记录：有效时长、疑似时长、占比、异常提示；到期按保留期自动清理，也可随时手动删除。
 
 ---
 
 ## 快速开始
 
-**前置**：Python 3.11、`ffmpeg` + `ffprobe` 在 PATH（片段裁剪与时长校验）、Node.js（构建前端，可选用 Docker）。
+**前置**：Python 3.11、`ffmpeg` + `ffprobe` 在 PATH（片段裁剪与时长校验）、Node.js（构建前端）。
 
 ### 1. 获取代码与模型
 
@@ -109,7 +77,7 @@ cd snore-web
 cp config/deployer.example.conf config/deployer.conf
 ```
 
-`config/deployer.conf` 是部署者的真实配置（可能含口令），已被 `.gitignore` 排除，**不要提交**。
+`config/deployer.conf` 是部署者的真实配置（可能含口令），已被 `.gitignore` 排除，**不要提交**。灵敏度、录音时长上下限、片段保存上限、保留天数、口令保护等都在这里配置，键名与默认值见样例文件。
 
 ### 3. 启动
 
@@ -134,30 +102,9 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 > **Windows 提示**：官方 `tflite-runtime` 只发布 Linux wheel。Windows 本地运行时可用
 > [`ai-edge-litert`](https://pypi.org/project/ai-edge-litert/)（Google 官方维护，同一 TFLite 引擎）
-> 提供等价的 `tflite_runtime` 入口——本 README 的截图就是在 Windows 上这样跑通验证的。
+> 提供等价的 `tflite_runtime` 入口——上面的截图就是在 Windows 上这样跑通后截的。
 
 没有 `web/dist` 时服务仍可运行（仅 API，无界面）；改完前端需要重新 `npm run build`。
-
----
-
-## 配置（`config/deployer.conf`）
-
-| 键 | 默认值 | 说明 |
-| --- | --- | --- |
-| `sensitivity` | `standard` | 默认灵敏度档位：`low` / `standard` / `high` |
-| `min_duration_min` / `max_duration_min` | `10` / `840` | 单文件时长上下限（分钟），840 = 14 小时 |
-| `max_file_mb` | `2048` | 单文件大小上限 |
-| `allowed_formats` | `m4a,wav,mp3,aac,ogg` | 允许的音频格式 |
-| `clip_padding_sec` / `clip_merge_gap_sec` | `1` / `1` | 片段前后留白、事件合并间隔（秒） |
-| `clip_save_limit_min` | `0` | 每晚保存片段的时长上限，0 = 不限 |
-| `retention_days` | `30` | 记录保留天数：7 / 30 / 90 / 0（永久） |
-| `keep_original` | `false` | 是否保留原始录音（默认分析完即删） |
-| `access_password` | 空 | 口令保护，空 = 关闭 |
-| `allow_export` / `allow_review` / `allow_recalc` | `true` / `true` / `false` | 导出 / 复核 / 调参重算开关 |
-| `dark_mode` | `auto` | 深色模式：`off` / `on` / `auto` |
-| `locked.<键>` | — | 锁定某项，前端置灰并显示"由部署者固定" |
-
-完整样例见 [`config/deployer.example.conf`](config/deployer.example.conf)。修改配置后重启服务生效（v1 不做热重载）。
 
 ---
 
@@ -167,9 +114,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 - **原始录音默认不保留**：分析完成后即删除（`keep_original = true` 才保留）。
 - **随时可删**：报告、统计与片段可在历史页删除；`retention_days` 到期自动清理。
 - **可选口令保护**：`access_password` 启用后全站需登录（HttpOnly Cookie）。
-- **仓库不含录音**：`.gitignore` 排除了音频、`data/`、`models/` 与真实配置；本文截图来自一段 2 分钟自录样本，音频文件不入库。
-
----
+- **仓库不含录音**：`.gitignore` 排除了音频、`data/`、`models/` 与真实配置；截图来自一段 2 分钟自录样本，音频文件不入库。
 
 ## 技术栈
 
@@ -184,7 +129,7 @@ python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 ```
 snore-web/
-├─ web/            Vue3 前端（5 个页面：首页 / 进度 / 报告 / 历史 / 说明）
+├─ web/            Vue3 前端（首页 / 进度 / 报告 / 历史 / 说明）
 ├─ server/         FastAPI 后端 + 分析引擎（app/ 与 snore_engine/）
 ├─ config/         deployer.example.conf 配置样例
 ├─ docs/           设计文档、开发计划、实验记录与截图
