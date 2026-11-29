@@ -3,11 +3,15 @@ import { onMounted, ref } from "vue";
 import { startTusUpload } from "../api";
 import { fmtBytes } from "../utils";
 
-const emit = defineEmits<{ (e: "done", uploadId: string): void }>();
+const emit = defineEmits<{
+  (e: "uploaded", info: { uploadId: string; filename: string; size: number }): void;
+  (e: "selected"): void;
+  (e: "cancelled"): void;
+}>();
 
 const fileInput = ref<HTMLInputElement>();
 const file = ref<File | null>(null);
-const state = ref<"idle" | "uploading" | "paused" | "error">("idle");
+const state = ref<"idle" | "uploading" | "paused" | "error" | "uploaded">("idle");
 const pct = ref(0);
 const uploaded = ref(0);
 const total = ref(0);
@@ -39,11 +43,14 @@ function setFile(f: File) {
   file.value = f;
   errorMsg.value = "";
   state.value = "idle";
+  // 重新选文件：通知首页清掉"已上传待分析"的旧记录
+  emit("selected");
 }
 
 function start() {
   if (!file.value) return;
   const resume = resumeUrl();
+  const info = { filename: file.value.name, size: file.value.size };
   state.value = "uploading";
   errorMsg.value = "";
   current = startTusUpload(
@@ -54,7 +61,13 @@ function start() {
       uploaded.value = up;
       total.value = t;
     },
-    (id) => emit("done", id),
+    (id) => {
+      // 上传完成只到"待分析"这一步，是否开始 snore 分析由用户点「开始分析」决定
+      hasPending.value = false;
+      pct.value = 100;
+      state.value = "uploaded";
+      emit("uploaded", { uploadId: id, ...info });
+    },
     (msg) => {
       state.value = "error";
       errorMsg.value = msg;
@@ -84,7 +97,24 @@ function cancel() {
   file.value = null;
   if (fileInput.value) fileInput.value.value = "";
   hasPending.value = false;
+  emit("cancelled");
 }
+
+/** 供首页「放弃这份录音」调用：把上传组件恢复到初始状态（不动服务器上的上传记录） */
+function reset() {
+  current?.upload.abort();
+  current = null;
+  state.value = "idle";
+  pct.value = 0;
+  uploaded.value = 0;
+  total.value = 0;
+  errorMsg.value = "";
+  file.value = null;
+  if (fileInput.value) fileInput.value.value = "";
+  hasPending.value = !!resumeUrl();
+}
+
+defineExpose({ reset });
 </script>
 
 <template>
