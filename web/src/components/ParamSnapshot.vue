@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useAppStore } from "../store";
+import { fmtEngine } from "../utils";
 import type { ReportData } from "../types";
 
 const props = defineProps<{ report: ReportData }>();
@@ -46,6 +47,10 @@ function apply() {
     <h2 style="margin-top: 0">本次参数快照</h2>
     <table class="config">
       <tbody>
+        <tr>
+          <td style="width: 45%">检测引擎</td>
+          <td>{{ fmtEngine(report.engine) }}</td>
+        </tr>
         <tr v-for="(p, k) in report.params" :key="k">
           <td style="width: 45%">{{ LABELS[k] ?? k }}</td>
           <td>

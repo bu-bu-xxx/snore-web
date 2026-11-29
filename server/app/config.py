@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import configparser
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -72,13 +73,31 @@ def load_config(path: Optional[str]) -> DeployerConfig:
         for section in parser.sections():
             for key, raw in parser.items(section):
                 full = key if section.lower() in ("defaults", "default") else f"{section}.{key}"
+                raw = _strip_inline_comment(raw)
                 if full.startswith("locked."):
                     k = full[len("locked."):]
-                    locked[k] = raw.strip()
+                    locked[k] = raw
                     continue
                 if full in values:
-                    values[full] = _coerce(full, raw.strip())
+                    values[full] = _coerce(full, raw)
     return DeployerConfig(values=values, locked=locked)
+
+
+_COMMENT_RE = re.compile(r"\s+#.*$")
+
+
+def _strip_inline_comment(raw: str) -> str:
+    """去掉行尾注释（` # 注释`）；# 前必须有空白，避免误伤口令里紧贴的 #。
+
+    configparser 默认不认行尾注释，样例配置里的 `key = 值   # 注释` 会把注释
+    一起当值（布尔/数字解析失败、枚举值变脏），这里在解析前统一去掉。
+    值为空、后面只跟注释时（`key =   # 注释`），configparser 会把注释留在值里，
+    因此以 # 开头的值整体视为注释。
+    """
+    raw = raw.strip()
+    if raw.startswith("#"):
+        return ""
+    return _COMMENT_RE.sub("", raw).strip()
 
 
 def _coerce(key: str, raw: str) -> Any:
@@ -144,7 +163,7 @@ def user_visible_config(cfg: DeployerConfig) -> dict[str, Any]:
         "sensitivity", "clip_save_limit_min", "clip_padding_sec", "clip_merge_gap_sec",
         "retention_days", "keep_original", "max_file_mb", "min_duration_min",
         "max_duration_min", "allowed_formats", "allow_export", "allow_review",
-        "allow_recalc", "access_password", "dark_mode",
+        "allow_recalc", "access_password", "dark_mode", "detection_engine",
     ]
     out = {}
     for k in keys:

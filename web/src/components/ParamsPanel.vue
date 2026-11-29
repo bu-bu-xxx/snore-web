@@ -25,6 +25,21 @@ const cfg = (k: string) => store.config[k];
 const locked = (k: string) => !!cfg(k)?.locked;
 const cval = (k: string) => cfg(k)?.value;
 
+// 部署者默认值：没有"记住的上次选择"时用它预填；被 locked 的项一律用部署者值。
+watch(
+  () => Object.keys(store.config).length,
+  () => {
+    if (!cval("sensitivity")) return; // 配置还没加载
+    const hasSaved = (k: string) => saved[k] !== undefined;
+    if (locked("sensitivity") || !hasSaved("sensitivity")) model.value.sensitivity = String(cval("sensitivity") ?? model.value.sensitivity);
+    if (locked("clip_save_limit_min") || !hasSaved("clip_save_limit_min")) model.value.clip_save_limit_min = Number(cval("clip_save_limit_min") ?? model.value.clip_save_limit_min);
+    if (locked("clip_padding_sec") || !hasSaved("clip_padding_sec")) model.value.clip_padding_sec = Number(cval("clip_padding_sec") ?? model.value.clip_padding_sec);
+    if (locked("clip_merge_gap_sec") || !hasSaved("clip_merge_gap_sec")) model.value.clip_merge_gap_sec = Number(cval("clip_merge_gap_sec") ?? model.value.clip_merge_gap_sec);
+    if (locked("keep_original") || !hasSaved("keep_original")) model.value.keep_original = Boolean(cval("keep_original") ?? model.value.keep_original);
+  },
+  { immediate: true }
+);
+
 watch(
   model,
   (v) => {

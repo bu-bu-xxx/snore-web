@@ -18,6 +18,17 @@ export function fmtMinutes(min: number, zeroText = "不限"): string {
   return m ? `${h} 小时 ${m} 分钟` : `${h} 小时`;
 }
 
+/** 检测引擎文案（A/B 对照用；值来自部署者配置 detection_engine） */
+export const ENGINE_LABELS: Record<string, string> = {
+  yamnet: "纯模型（A）",
+  yamnet_dsp: "模型 + 低频规则融合（A+B）",
+  dsp: "仅低频规则",
+};
+
+export function fmtEngine(engine: string | null | undefined): string {
+  return ENGINE_LABELS[engine || ""] ?? String(engine ?? "—");
+}
+
 /** hh:mm:ss（录音内时间） */
 export function fmtClock(sec: number): string {
   const s = Math.max(0, Math.floor(sec));

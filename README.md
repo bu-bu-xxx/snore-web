@@ -60,6 +60,8 @@ docker compose up -d --build
 
 说明页（`/about`）与首页录音指引会显示当前生效的时长上下限。
 
+检测引擎：`detection_engine = yamnet | yamnet_dsp | dsp`（改完重启，**只影响之后新建的作业**；当前引擎会显示在说明页和每份报告的「本次参数快照」里，方便 A/B 对照）。融合权重可用环境变量 `SNORE_FUSION_W` 覆盖（默认 0.4，仅 `yamnet_dsp` 使用）。
+
 ## 实验约定
 
 所有测试与实验在服务器上执行（`ssh your-server`），本地不运行任何实验；本地只做代码编辑、版本控制与文档。
