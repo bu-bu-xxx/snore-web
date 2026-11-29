@@ -22,7 +22,7 @@ import numpy as np  # noqa: E402
 
 from app.db import DB  # noqa: E402
 from app.distribution import fill_distribution  # noqa: E402
-from snore_engine import audio, constants, dsp, events, yamnet  # noqa: E402
+from snore_engine import audio, constants, events, yamnet  # noqa: E402
 
 STAGE_PREFIX = {1: (0, 20), 2: (20, 80), 3: (80, 95), 4: (95, 100)}
 
@@ -58,8 +58,8 @@ def run_job(db_path: str, job_id: str, input_path: str, params: dict, cfg: dict,
     db = DB(db_path)
 
     tier = params["sensitivity"]["value"]
-    engine = str(cfg.get("detection_engine", "yamnet_dsp"))
-    w_yamnet = float(cfg.get("fusion_w_yamnet", constants.W_YAMNET))
+    # 检测引擎固定为方案 A（纯 YAMNet）：A/B 测试已结束，融合引擎已从产品移除。
+    engine = "yamnet"
     pad = float(params.get("clip_padding_sec", {}).get("value", 1.0))
     merge_gap = float(params.get("clip_merge_gap_sec", {}).get("value", 1.0))
     save_limit = float(params.get("clip_save_limit_min", {}).get("value", 0.0)) * 60.0
@@ -94,23 +94,11 @@ def run_job(db_path: str, job_id: str, input_path: str, params: dict, cfg: dict,
     def on_windows(done: int, total: int) -> None:
         _progress(db, job_id, 2, done / max(total, 1))
 
-    snore = np.zeros(total, dtype=np.float32)
-    dsp_s = np.zeros(total, dtype=np.float64)
-    if engine in ("yamnet", "yamnet_dsp"):
-        scorer = yamnet.load_scorer(model_path)
-        snore = scorer.score(dec.samples, progress_cb=on_windows)
-        if _canceled(db, job_id):
-            return
-    if engine in ("yamnet_dsp", "dsp"):
-        dsp_s = dsp.dsp_scores(dec.samples, progress_cb=on_windows)
-        if _canceled(db, job_id):
-            return
-    if engine == "yamnet":
-        used = snore
-    elif engine == "dsp":
-        used = dsp_s
-    else:
-        used = w_yamnet * snore + (1.0 - w_yamnet) * dsp_s
+    scorer = yamnet.load_scorer(model_path)
+    snore = scorer.score(dec.samples, progress_cb=on_windows)
+    if _canceled(db, job_id):
+        return
+    used = snore
 
     # 窗口分数持久化（F10 重算复用：只重整理事件，不重新分析音频）
     with open(job_root / "windows.jsonl", "w", encoding="utf-8") as f:
@@ -121,8 +109,6 @@ def run_job(db_path: str, job_id: str, input_path: str, params: dict, cfg: dict,
                         "i": i,
                         "t": round(i * constants.HOP_SEC, 4),
                         "snore": round(float(snore[i]), 4),
-                        "dsp": round(float(dsp_s[i]), 4),
-                        "fused": round(float(used[i]), 4),
                         "rms_db": round(float(rms_db[i]), 2),
                     },
                     ensure_ascii=False,

@@ -45,11 +45,11 @@ export function fmtMinutes(min: number, zeroText = "不限"): string {
   return m ? `${h} 小时 ${m} 分钟` : `${h} 小时`;
 }
 
-/** 检测引擎文案（A/B 对照用；值来自部署者配置 detection_engine） */
+/** 检测引擎文案：产品固定用纯模型（A）；其他值仅用于展示历史报告当时用的引擎 */
 export const ENGINE_LABELS: Record<string, string> = {
   yamnet: "纯模型（A）",
-  yamnet_dsp: "模型 + 低频规则融合（A+B）",
-  dsp: "仅低频规则",
+  yamnet_dsp: "模型 + 低频规则融合（A+B，历史报告）",
+  dsp: "仅低频规则（历史报告）",
 };
 
 export function fmtEngine(engine: string | null | undefined): string {

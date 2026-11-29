@@ -247,7 +247,8 @@ async def create_job(payload: dict) -> dict:
     if duration > float(cfg.get("max_duration_min")) * 60:
         raise HTTPException(400, "录音超过时长上限")
 
-    # L2 快照（钳制 + 锁定）
+    # 检测引擎固定为方案 A（纯 YAMNet）：A/B 测试已结束，融合引擎已从产品移除
+    engine = "yamnet"
     params_snapshot = config_mod.clamp_params(payload.get("params") or {}, cfg)
     tier = params_snapshot["sensitivity"]["value"]
     job_id = uuid.uuid4().hex
@@ -264,11 +265,9 @@ async def create_job(payload: dict) -> dict:
         duration_sec=round(duration, 3),
         params_snapshot=params_snapshot,
         config_snapshot={
-            "detection_engine": cfg.get("detection_engine"),
-            "fusion_w_yamnet": float(os.environ.get("SNORE_FUSION_W", "0.4")),
             "max_parallel_jobs": cfg.get("max_parallel_jobs"),
         },
-        engine=str(cfg.get("detection_engine")),
+        engine=engine,
         tier=tier,
     )
     db.update_job(job_id, original_path=str(dest))

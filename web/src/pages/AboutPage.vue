@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from "vue";
 import { useAppStore } from "../store";
-import { fmtEngine, fmtMinutes } from "../utils";
+import { fmtMinutes } from "../utils";
 
 const store = useAppStore();
 
@@ -23,7 +23,6 @@ const LABELS: Record<string, string> = {
   allow_recalc: "允许调整参数重算",
   access_password: "口令保护",
   dark_mode: "深色模式",
-  detection_engine: "检测引擎",
 };
 
 function fmt(k: string, v: string | number | boolean): string {
@@ -32,7 +31,6 @@ function fmt(k: string, v: string | number | boolean): string {
   if (k === "retention_days") return v === 0 ? "永久" : `${v} 天`;
   if (k === "clip_save_limit_min") return v === 0 ? "不限" : `${v} 分钟`;
   if (k === "min_duration_min" || k === "max_duration_min") return fmtMinutes(Number(v));
-  if (k === "detection_engine") return fmtEngine(String(v));
   if (k === "access_password") return v ? "已启用" : "未启用";
   return String(v);
 }

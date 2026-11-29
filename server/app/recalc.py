@@ -28,6 +28,8 @@ from app.distribution import fill_distribution  # noqa: E402
 from app.worker import _clip  # noqa: E402
 from snore_engine import events  # noqa: E402
 
+# 历史报告的窗口缓存列：新产品固定 engine=yamnet（用 "snore" 列）；
+# yamnet_dsp / dsp 仅用于重算旧报告时读取当时落盘的缓存。
 SERIES_KEY = {"yamnet_dsp": "fused", "yamnet": "snore", "dsp": "dsp"}
 
 

@@ -33,7 +33,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "access_password": "",
     "dark_mode": "auto",             # off / on / auto
     # 使用者感知不到的运行项
-    "detection_engine": "yamnet_dsp",
     "max_parallel_jobs": 1,
     "analysis_timeout_min": 240,
     "checkpoint_windows": 600,
@@ -163,7 +162,7 @@ def user_visible_config(cfg: DeployerConfig) -> dict[str, Any]:
         "sensitivity", "clip_save_limit_min", "clip_padding_sec", "clip_merge_gap_sec",
         "retention_days", "keep_original", "max_file_mb", "min_duration_min",
         "max_duration_min", "allowed_formats", "allow_export", "allow_review",
-        "allow_recalc", "access_password", "dark_mode", "detection_engine",
+        "allow_recalc", "access_password", "dark_mode",
     ]
     out = {}
     for k in keys:
