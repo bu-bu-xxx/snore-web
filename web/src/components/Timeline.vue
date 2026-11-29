@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import * as echarts from "echarts";
 import type { EventItem } from "../types";
 import { fmtClock } from "../utils";
@@ -42,7 +42,7 @@ function clockTick(sec: number): string {
 }
 
 function render() {
-  if (!chart) return;
+  if (!chart || !props.durationSec) return;
   const start = t0();
   const end = props.durationSec;
   const span = end - start;
@@ -68,13 +68,22 @@ function render() {
       {
         type: "custom",
         renderItem: (_params: unknown, api: any) => {
-          const [x0, x1, op] = api.value(0);
-          const y0 = api.coord([x0, 0]);
-          const y1 = api.coord([x1, 1]);
+          // api.value(dim) 返回的是“某一个维度”的数值，不能整体解构：
+          // 之前写 const [x0, x1, op] = api.value(0) 会抛 TypeError，时间轴因此一直是空白。
+          const x0 = api.value(0);
+          const x1 = api.value(1);
+          const op = api.value(2);
+          const p0 = api.coord([x0, 0]);
+          const p1 = api.coord([x1, 1]);
           return {
             type: "rect",
-            shape: { x: y0[0], y: y1[1], width: Math.max(y1[0] - y0[0], 2), height: Math.max(y0[1] - y1[1], 2) },
-            style: api.style({ fill: `rgba(59,91,219,${op})` }),
+            shape: {
+              x: p0[0],
+              y: p1[1],
+              width: Math.max(p1[0] - p0[0], 2),
+              height: Math.max(p0[1] - p1[1], 2),
+            },
+            style: { fill: `rgba(59,91,219,${op})` },
           };
         },
         encode: { x: 0, y: [1, 1] },
@@ -84,7 +93,19 @@ function render() {
   });
 }
 
-watch(() => [props.events, props.durationSec, zoom.value], render, { deep: true });
+watch(
+  () => [props.events, props.durationSec, zoom.value],
+  async () => {
+    // 图表容器现在是常驻节点；这里兜住“挂载时还没有时长/容器”的极端情况。
+    if (!chart) {
+      await nextTick();
+      build();
+      return;
+    }
+    render();
+  },
+  { deep: true }
+);
 
 onMounted(build);
 onBeforeUnmount(() => chart?.dispose());
@@ -100,8 +121,10 @@ onBeforeUnmount(() => chart?.dispose());
         </button>
       </span>
     </div>
-    <div v-if="events.length === 0" class="aux">本晚未检测到疑似鼾声</div>
-    <div v-else ref="el" class="chart"></div>
+    <!-- 图表容器必须常驻：之前用 v-if/v-else 时，挂载瞬间 events 还是空的，
+         导致 echarts 从未初始化，时间轴整块空白。空状态用下面这行提示表达。 -->
+    <div ref="el" class="chart"></div>
+    <p v-if="events.length === 0" class="aux">本晚未检测到疑似鼾声</p>
     <p class="aux">点击色块回听该片段。色块深浅表示峰值分数高低。</p>
   </div>
 </template>

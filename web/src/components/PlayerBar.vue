@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import type { EventItem } from "../types";
 import { fmtClock } from "../utils";
 
@@ -20,9 +20,12 @@ function tick() {
 
 watch(
   () => props.clipUrl,
-  (u) => {
+  async (u) => {
+    // <audio> 在 v-if="clipUrl" 里，watcher 默认在渲染前触发，必须等 DOM 更新后再取元素。
+    await nextTick();
     if (u && audio.value) {
       audio.value.src = u;
+      audio.value.load();
       audio.value.play().then(() => (playing.value = true)).catch(() => (playing.value = false));
     }
   }
@@ -47,8 +50,8 @@ function skip(d: number) {
 function onTime() {
   playing.value = !audio.value?.paused;
   current.value = audio.value?.currentTime ?? 0;
+  if (timer) window.clearInterval(timer);
   if (playing.value) timer = window.setInterval(tick, 250);
-  else if (timer) window.clearInterval(timer);
 }
 
 onBeforeUnmount(() => {
