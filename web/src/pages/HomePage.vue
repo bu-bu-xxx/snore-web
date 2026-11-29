@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { api } from "../api";
 import Uploader from "../components/Uploader.vue";
 import ParamsPanel from "../components/ParamsPanel.vue";
 
 const router = useRouter();
-const guideOpen = ref(localStorage.getItem("snore_guide") !== "0");
+// 录音指引用 <details> 原生折叠：只读它自身的 open 状态，不用响应式 :open 绑定，
+// 否则“Vue 改 open → details 派发 toggle → 又改状态 → 再改 open”会来回抖动。
+const guideEl = ref<HTMLDetailsElement | null>(null);
 const sleepTime = ref("");
 const busy = ref(false);
 const errorMsg = ref("");
@@ -19,9 +21,12 @@ const guide = [
   "录多久：整夜一次录完；单文件 10 分钟–14 小时（以部署者配置为准）。",
 ];
 
-function toggleGuide() {
-  guideOpen.value = !guideOpen.value;
-  localStorage.setItem("snore_guide", guideOpen.value ? "1" : "0");
+onMounted(() => {
+  if (guideEl.value) guideEl.value.open = localStorage.getItem("snore_guide") !== "0";
+});
+
+function onGuideToggle() {
+  if (guideEl.value) localStorage.setItem("snore_guide", guideEl.value.open ? "1" : "0");
 }
 
 async function copyGuide() {
@@ -51,7 +56,7 @@ async function onUploaded(uploadId: string) {
   <div class="page">
     <h1>录音准备好了吗</h1>
 
-    <details class="card" :open="guideOpen" @toggle="toggleGuide">
+    <details class="card" ref="guideEl" @toggle="onGuideToggle">
       <summary>录音指引</summary>
       <ol style="margin: 8px 0; padding-left: 20px">
         <li v-for="g in guide" :key="g">{{ g }}</li>

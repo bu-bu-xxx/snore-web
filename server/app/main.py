@@ -515,4 +515,8 @@ if WEB_DIST.exists():
         f = WEB_DIST / path
         if path and f.is_file():
             return FileResponse(str(f))
-        return FileResponse(str(WEB_DIST / "index.html"))
+        # SPA 入口不缓存：每次发版 index.html 指向新的 hash 资源，缓存住旧入口会 404 白屏。
+        return FileResponse(
+            str(WEB_DIST / "index.html"),
+            headers={"Cache-Control": "no-cache, must-revalidate"},
+        )

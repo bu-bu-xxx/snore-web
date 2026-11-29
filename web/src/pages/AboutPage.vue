@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted } from "vue";
 import { useAppStore } from "../store";
 
 const store = useAppStore();
-const showConfig = ref(false);
 
 onMounted(() => store.loadConfig());
 
@@ -64,7 +63,7 @@ function fmt(k: string, v: string | number | boolean): string {
       <p>声音检测基于 YAMNet（Apache-2.0 许可），配合低频信号启发式规则。</p>
     </div>
 
-    <details class="card" :open="showConfig" @toggle="showConfig = !showConfig">
+    <details class="card">
       <summary>当前生效配置（只读）</summary>
       <table class="config">
         <tbody>
