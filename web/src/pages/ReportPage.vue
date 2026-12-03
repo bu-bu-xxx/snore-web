@@ -70,7 +70,7 @@ async function play(ev: EventItem) {
   try {
     const url = await api.clipUrl(jobId, ev.clip_id);
     currentClip.value = { url, ev };
-    playhead.value = ev.start_sec;
+    playhead.value = ev.clip_start_sec ?? ev.start_sec;
   } catch (e) {
     errorMsg.value = e instanceof Error ? e.message : "片段读取失败";
   }

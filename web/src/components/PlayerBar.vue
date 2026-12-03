@@ -22,6 +22,9 @@ let timer: number | undefined;
 const clipStart = computed(() => props.event?.clip_start_sec ?? 0);
 const clipEnd = computed<number | null>(() => props.event?.clip_end_sec ?? null);
 const absPosition = computed(() => clipStart.value + current.value);
+/** 所选事件在片段内的起点（用于“跳到本段”按钮） */
+const eventOffset = computed(() => (props.event ? Math.max(0, props.event.start_sec - clipStart.value) : 0));
+const showJumpToEvent = computed(() => !!props.event && eventOffset.value > 0.2);
 
 const clipRangeText = computed(() => {
   if (!props.event) return "";
@@ -35,21 +38,27 @@ function tick() {
   emit("progress", absPosition.value);
 }
 
+function seekToEvent() {
+  if (!audio.value || !props.event) return;
+  const off = eventOffset.value;
+  audio.value.currentTime = off;
+  current.value = off;
+  emit("progress", absPosition.value);
+}
+
 watch(
   () => [props.clipUrl, props.event?.id] as const,
   async ([url]) => {
     // <audio> 在 v-if="clipUrl" 里，watcher 默认在渲染前触发，必须等 DOM 更新后再取元素。
     await nextTick();
     if (!url || !audio.value) return;
-    const ev = props.event;
-    const start = ev?.clip_start_sec ?? 0;
-    // 播放位置从"所选事件"开始（同一片段可能合并了多段事件，不能从片段开头算起）
-    const seekTo = ev ? Math.max(0, ev.start_sec - start) : 0;
+    // 从片段开头播放，这样能完整听到事件前留白（以及合并片段中的上下文）。
+    // 想直接听该事件本身，可以点“跳到本段”。
     audio.value.src = url;
     audio.value.load();
-    audio.value.currentTime = seekTo;
-    current.value = seekTo;
-    emit("progress", start + seekTo);
+    audio.value.currentTime = 0;
+    current.value = 0;
+    emit("progress", clipStart.value);
     audio.value.play().then(() => (playing.value = true)).catch(() => (playing.value = false));
   }
 );
@@ -100,6 +109,7 @@ function clockNow(): string {
         <button class="btn btn-text" @click="skip(-5)">后退 5 秒</button>
         <button class="btn btn-primary" style="min-width: 64px" @click="toggle">{{ playing ? "暂停" : "播放" }}</button>
         <button class="btn btn-text" @click="skip(5)">前进 5 秒</button>
+        <button v-if="showJumpToEvent" class="btn btn-text" @click="seekToEvent">跳到本段</button>
         <span class="aux mono" style="margin-left: auto">
           录音内 {{ fmtClock(absPosition) }}<template v-if="clockNow()">（{{ clockNow() }}）</template>
         </span>
@@ -112,7 +122,7 @@ function clockNow(): string {
       </p>
       <p v-if="event" class="aux" style="margin: 2px 0 0">
         「{{ fmtClock(event.start_sec) }} – {{ fmtClock(event.end_sec) }}」是这段疑似鼾声在整晚录音里的位置；
-        播放的是包含它的片段（含前后留白，片段可能同时含多段）。
+        已从片段开头播放，能听到本段前面的留白；片段可能同时含多段，点「跳到本段」可直接跳到该事件起点。
       </p>
     </div>
   </div>
