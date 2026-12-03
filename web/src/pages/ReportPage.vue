@@ -65,10 +65,15 @@ onMounted(async () => {
   }
 });
 
-function play(ev: EventItem) {
+async function play(ev: EventItem) {
   if (!ev.clip_id) return;
-  currentClip.value = { url: api.clipUrl(jobId, ev.clip_id), ev };
-  playhead.value = ev.start_sec;
+  try {
+    const url = await api.clipUrl(jobId, ev.clip_id);
+    currentClip.value = { url, ev };
+    playhead.value = ev.start_sec;
+  } catch (e) {
+    errorMsg.value = e instanceof Error ? e.message : "片段读取失败";
+  }
 }
 
 function onPlaybackProgress(position: number) {
@@ -88,12 +93,8 @@ const recalcKey = ref(0);
 async function onRecalc(tier: string) {
   try {
     await api.recalc(jobId, tier);
+    report.value = await api.getReport(jobId);
     recalcNote.value = "已按新参数重新整理事件（未重新分析音频）";
-    for (let i = 0; i < 60; i++) {
-      report.value = await api.getReport(jobId);
-      if ((report.value as ReportData & { recalc?: unknown }).recalc) break;
-      await new Promise((r) => setTimeout(r, 3000));
-    }
     recalcKey.value++;
     const res = await api.getEvents(jobId, 0, 10000);
     allEvents.value = res.events;
@@ -142,8 +143,8 @@ async function onRecalc(tier: string) {
       <div v-if="recalcNote" class="notice" style="border-left-color: var(--primary)">{{ recalcNote }}</div>
 
       <div v-if="configLoaded && store.config.allow_export?.value !== false" class="row" style="margin: 12px 0">
-        <a class="btn btn-outline" :href="`/api/jobs/${jobId}/export.json`">导出报告 JSON</a>
-        <a class="btn btn-outline" :href="`/api/jobs/${jobId}/export.csv`">导出事件 CSV</a>
+        <button class="btn btn-outline" @click="api.downloadReport(jobId)">导出报告 JSON</button>
+        <button class="btn btn-outline" @click="api.downloadCsv(jobId)">导出事件 CSV</button>
       </div>
 
       <PlayerBar

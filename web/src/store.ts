@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { api, isAuthError } from "./api";
+import { api } from "./api";
 import type { ConfigItem } from "./types";
 
 export const useAppStore = defineStore("app", {
@@ -7,34 +7,23 @@ export const useAppStore = defineStore("app", {
     config: {} as Record<string, ConfigItem>,
     retentionDays: 30,
     diskUsedBytes: 0,
+    quotaBytes: 0,
     authNeeded: false,
     authError: "",
     authBusy: false,
   }),
   actions: {
     async loadConfig() {
-      try {
-        this.config = await api.getConfig();
-        this.authNeeded = false;
-        const h = await api.getHistory();
-        this.retentionDays = h.retention_days ?? 30;
-        this.diskUsedBytes = h.disk_used_bytes ?? 0;
-      } catch (e) {
-        if (isAuthError(e)) this.authNeeded = true;
-        else throw e;
-      }
+      this.config = await api.getConfig();
+      this.authNeeded = false;
+      const h = await api.getHistory();
+      this.retentionDays = h.retention_days ?? 30;
+      this.diskUsedBytes = h.disk_used_bytes ?? 0;
+      this.quotaBytes = h.quota_bytes ?? 0;
     },
-    async login(password: string) {
-      this.authBusy = true;
-      this.authError = "";
-      try {
-        await api.auth(password);
-        await this.loadConfig();
-      } catch (e) {
-        this.authError = e instanceof Error ? e.message : "登录失败";
-      } finally {
-        this.authBusy = false;
-      }
+    async login(_password: string) {
+      // 纯浏览器版本没有服务端口令。
+      await this.loadConfig();
     },
   },
 });

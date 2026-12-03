@@ -1,0 +1,15 @@
+{
+  "name": "鼾声记录（本机版）",
+  "short_name": "鼾声记录",
+  "description": "在本机浏览器内分析整夜录音，找出疑似鼾声；不上传录音。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3B5BDB",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

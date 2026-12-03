@@ -5,7 +5,7 @@ export interface ConfigItem {
 
 export interface JobInfo {
   id: string;
-  status: "queued" | "analyzing" | "done" | "failed" | "canceled" | "deleted";
+  status: "queued" | "analyzing" | "done" | "failed" | "canceled" | "deleted" | "paused";
   stage: number;
   progress: number;
   filename: string;
@@ -13,6 +13,10 @@ export interface JobInfo {
   duration_sec: number | null;
   created_at: number;
   error: string | null;
+  /** 是否允许“重新选择同一文件继续”。 */
+  resumable?: boolean;
+  /** 是否因刷新/关闭页面而中断（而不是普通失败）。 */
+  interrupted?: boolean;
 }
 
 export interface EventItem {

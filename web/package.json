@@ -9,11 +9,21 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tensorflow/tfjs-backend-cpu": "^4.9.0",
+    "@tensorflow/tfjs-core": "^4.9.0",
+    "@tensorflow/tfjs-tflite": "^0.0.1-alpha.10",
+    "@wasm-audio-decoders/flac": "^0.2.12",
+    "@wasm-audio-decoders/ogg-vorbis": "^0.1.20",
+    "codec-parser": "^2.5.0",
     "echarts": "^5.5.1",
+    "mp4box": "^2.6.0",
+    "mpg123-decoder": "^1.0.3",
+    "ogg-opus-decoder": "^1.7.5",
     "pinia": "^2.2.6",
     "tus-js-client": "^4.2.3",
     "vue": "^3.5.13",
-    "vue-router": "^4.5.0"
+    "vue-router": "^4.5.0",
+    "webm-muxer": "^5.1.4"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.2.1",

@@ -26,7 +26,7 @@ const LABELS: Record<string, string> = {
 const FLAG: Record<string, string> = {
   default: "默认值",
   user: "你修改过",
-  clamped: "已按部署者限制调整",
+  clamped: "已按本机限制调整",
 };
 
 const TIER: Record<string, string> = { low: "低", standard: "标准", high: "高" };
@@ -56,21 +56,21 @@ function apply() {
           <td style="width: 45%">{{ LABELS[k] ?? k }}</td>
           <td>
             {{ fmt(k, p.value) }}
-            <span v-if="p.locked" class="aux">（由部署者固定）</span>
+            <span v-if="p.locked" class="aux">（由本机配置固定）</span>
             <span v-else class="aux">（{{ FLAG[p.flag] ?? p.flag }}）</span>
           </td>
         </tr>
       </tbody>
     </table>
     <p class="aux" style="margin-bottom: 0">
-      留白、合并间隔、保存上限、保留原始录音如需修改，需要重新上传。
+      留白、合并间隔、保存上限、保留原始录音如需修改，需要重新选择文件。
     </p>
 
     <template v-if="canRecalc">
       <h2>调整并重算</h2>
       <p class="aux">只改判定档位，重新整理事件；不会重新分析音频。</p>
       <p v-if="!originalAvailable" class="aux" style="color: var(--warn)">
-        原始录音已删除：重算会保留已有回听片段，但新增事件可能没有回听片段。
+        本应用默认不复制原始录音：重算会保留已有回听片段，但新增事件可能没有回听片段。
       </p>
       <div class="row">
         <div class="seg">

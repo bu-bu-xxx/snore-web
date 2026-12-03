@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { api, subscribeProgress } from "../api";
+import { api } from "../api";
 import type { JobInfo } from "../types";
 import ProgressStages from "../components/ProgressStages.vue";
 import { fmtDuration } from "../utils";
@@ -14,53 +14,95 @@ const job = ref<JobInfo | null>(null);
 const analyzed = ref(0);
 const total = ref(0);
 const errorMsg = ref("");
-let closeSse: (() => void) | null = null;
+const resumeBusy = ref(false);
+const resumeError = ref("");
+const fileInput = ref<HTMLInputElement | null>(null);
 let timer: number | undefined;
+let wakeLock: WakeLockSentinel | null = null;
+
+const needsResume = computed(() => {
+  const j = job.value;
+  return !!j && (j.status === "paused" || (j.status === "failed" && j.resumable));
+});
 
 async function load() {
   try {
-    job.value = await api.getJob(jobId);
-    handle(job.value);
+    const j = await api.getJob(jobId);
+    job.value = j;
+    if (j.duration_sec) {
+      total.value = j.duration_sec;
+      analyzed.value = (j.duration_sec * j.progress) / 100;
+    }
+    if (j.status === "done") router.replace(`/jobs/${jobId}/report`);
+    if (j.status === "analyzing") await requestWakeLock();
   } catch (e) {
     errorMsg.value = e instanceof Error ? e.message : "无法读取任务状态";
   }
 }
 
-function handle(j: JobInfo) {
-  if (j.duration_sec) {
-    total.value = j.duration_sec;
-    analyzed.value = (j.duration_sec * j.progress) / 100;
+async function requestWakeLock() {
+  try {
+    if (!("wakeLock" in navigator) || wakeLock) return;
+    wakeLock = await navigator.wakeLock.request("screen");
+    wakeLock.addEventListener("release", () => {
+      wakeLock = null;
+    });
+  } catch {
+    /* 用户未授权/系统不支持时静默 */
   }
-  if (j.status === "done") router.replace(`/jobs/${jobId}/report`);
+}
+
+async function releaseWakeLock() {
+  try {
+    await wakeLock?.release();
+  } catch {
+    /* ignore */
+  }
+  wakeLock = null;
+}
+
+function onVisibility() {
+  if (document.visibilityState === "visible" && job.value?.status === "analyzing") void requestWakeLock();
 }
 
 onMounted(async () => {
   await load();
-  closeSse = subscribeProgress(jobId, (d) => {
-    if (d.status === "done") {
-      router.replace(`/jobs/${jobId}/report`);
-      return;
-    }
-    job.value = { ...(job.value as JobInfo), status: d.status as JobInfo["status"], stage: d.stage as number, progress: d.progress as number, error: (d.error as string) ?? null };
-    handle(job.value);
-  });
-  timer = window.setInterval(load, 5000);
+  timer = window.setInterval(load, 1000);
+  document.addEventListener("visibilitychange", onVisibility);
 });
 
 onBeforeUnmount(() => {
-  closeSse?.();
   if (timer) window.clearInterval(timer);
+  document.removeEventListener("visibilitychange", onVisibility);
+  void releaseWakeLock();
 });
 
 async function cancel() {
-  if (!confirm("取消后这次分析作废，需要重新上传。确定取消？")) return;
+  if (!confirm("取消后这次分析作废，需要重新选择文件。确定取消？")) return;
   await api.cancelJob(jobId);
   await load();
 }
 
-async function retry() {
-  await api.retryJob(jobId);
-  await load();
+function pickResumeFile() {
+  resumeError.value = "";
+  fileInput.value?.click();
+}
+
+async function onResumeFile(ev: Event) {
+  const input = ev.target as HTMLInputElement;
+  const f = input.files?.[0];
+  input.value = "";
+  if (!f) return;
+  resumeBusy.value = true;
+  resumeError.value = "";
+  try {
+    await api.resumeJob(jobId, f);
+    await load();
+  } catch (e) {
+    resumeError.value = e instanceof Error ? e.message : "继续分析失败";
+  } finally {
+    resumeBusy.value = false;
+  }
 }
 </script>
 
@@ -78,15 +120,30 @@ async function retry() {
         </span>
         <span class="aux">{{ Math.round(job.progress) }}%</span>
       </div>
-      <p v-if="job.status === 'queued'" class="aux">排队中，前面的任务完成后自动开始。</p>
+      <p v-if="job.status === 'queued'" class="aux">准备开始…</p>
+      <p v-if="job.status === 'paused'" class="notice">
+        上次分析被中断（已完成 {{ Math.round(job.progress) }}%）。保存的检查点还在，重新选择同一个文件即可从断点继续。
+      </p>
       <p v-if="job.error" class="notice notice--danger">{{ job.error }}</p>
+
+      <div v-if="needsResume" class="card" style="margin-top: 12px">
+        <p class="aux" style="margin: 0 0 10px">
+          请选择原来的录音文件（{{ job.filename }}）。只在本机读取，用于补齐临时音频并继续识别。
+        </p>
+        <input ref="fileInput" type="file" accept="audio/*,.m4a,.aac,.wav,.mp3,.ogg,.flac,.webm" style="display: none" @change="onResumeFile" />
+        <button class="btn btn-primary" style="width: 100%" :disabled="resumeBusy" @click="pickResumeFile">
+          {{ resumeBusy ? "正在继续…" : "选择同一文件继续分析" }}
+        </button>
+        <p v-if="resumeError" class="notice notice--danger" style="margin-top: 8px">{{ resumeError }}</p>
+      </div>
+
       <div class="row" style="margin-top: 12px">
         <button v-if="job.status === 'analyzing' || job.status === 'queued'" class="btn btn-outline" @click="cancel">取消</button>
-        <button v-if="job.status === 'failed'" class="btn btn-primary" @click="retry">重试</button>
+        <button v-if="job.status === 'paused' || job.status === 'failed'" class="btn btn-outline" @click="cancel">放弃这次分析</button>
         <button v-if="job.status === 'canceled'" class="btn btn-outline" @click="router.push('/')">回到首页</button>
       </div>
     </div>
     <p v-if="errorMsg" class="notice notice--danger">{{ errorMsg }}</p>
-    <p class="aux">进度只增不减。离开页面不影响分析，可从历史页回到这里。</p>
+    <p class="aux">分析在本机浏览器内完成。请保持此标签页在前台；关闭页面或锁屏会中断，回到历史记录可继续（需要重新选择同一个文件）。</p>
   </div>
 </template>

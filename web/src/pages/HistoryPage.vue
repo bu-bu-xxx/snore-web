@@ -19,11 +19,15 @@ interface HistoryJob {
   integrity_count?: number;
   progress: number;
   error?: string | null;
+  resumable?: boolean;
 }
 
 const jobs = ref<HistoryJob[]>([]);
 const errorMsg = ref("");
 const cleanup = ref<{ count: number; at: number } | null>(null);
+const backupBusy = ref(false);
+const backupMsg = ref("");
+const importInput = ref<HTMLInputElement | null>(null);
 
 onMounted(async () => {
   await store.loadConfig();
@@ -35,6 +39,9 @@ async function load() {
     const h = await api.getHistory();
     jobs.value = h.jobs;
     cleanup.value = h.last_retention_cleanup ?? null;
+    store.retentionDays = h.retention_days ?? 30;
+    store.diskUsedBytes = h.disk_used_bytes ?? 0;
+    store.quotaBytes = h.quota_bytes ?? 0;
   } catch (e) {
     errorMsg.value = e instanceof Error ? e.message : "无法读取历史记录";
   }
@@ -44,13 +51,13 @@ const STATUS: Record<string, string> = {
   queued: "排队中",
   analyzing: "分析中",
   done: "已完成",
-  failed: "失败",
+  failed: "失败（可继续）",
   canceled: "已取消",
+  paused: "已中断（可继续）",
 };
 
 function open(j: HistoryJob) {
   if (j.status === "done") router.push(`/jobs/${j.id}/report`);
-  else if (j.status === "failed") router.push(`/jobs/${j.id}`);
   else router.push(`/jobs/${j.id}`);
 }
 
@@ -64,14 +71,69 @@ function ratio(j: HistoryJob): string {
   if (!j.duration_sec || !j.event_total_sec) return "—";
   return fmtRatio(j.event_total_sec / j.duration_sec);
 }
+
+async function exportBackup() {
+  backupBusy.value = true;
+  backupMsg.value = "";
+  try {
+    await api.exportBackup();
+    backupMsg.value = "备份已开始下载（含报告与事件；不含音频片段）。";
+  } catch (e) {
+    backupMsg.value = e instanceof Error ? e.message : "导出失败";
+  } finally {
+    backupBusy.value = false;
+  }
+}
+
+function pickImport() {
+  backupMsg.value = "";
+  importInput.value?.click();
+}
+
+async function onImportFile(ev: Event) {
+  const input = ev.target as HTMLInputElement;
+  const f = input.files?.[0];
+  input.value = "";
+  if (!f) return;
+  backupBusy.value = true;
+  backupMsg.value = "";
+  try {
+    const r = await api.importBackup(f);
+    backupMsg.value = `已导入 ${r.imported} 条报告。导入的记录不含音频片段，无法回听。`;
+    await load();
+  } catch (e) {
+    backupMsg.value = e instanceof Error ? e.message : "导入失败";
+  } finally {
+    backupBusy.value = false;
+  }
+}
+
+function usagePct(): number {
+  if (!store.quotaBytes) return 0;
+  return Math.min(100, Math.round((store.diskUsedBytes / store.quotaBytes) * 100));
+}
 </script>
 
 <template>
   <div class="page">
-    <h1>历史记录</h1>
-    <p class="aux">本机已用 {{ fmtBytes(store.diskUsedBytes) }} · 记录保留 {{ store.retentionDays === 0 ? "永久" : store.retentionDays + " 天" }}</p>
+    <div class="row-between">
+      <h1>历史记录</h1>
+      <div class="row">
+        <button class="btn btn-outline" :disabled="backupBusy" @click="exportBackup">导出备份</button>
+        <button class="btn btn-outline" :disabled="backupBusy" @click="pickImport">导入备份</button>
+        <input ref="importInput" type="file" accept="application/json,.json" style="display: none" @change="onImportFile" />
+      </div>
+    </div>
+    <p class="aux">
+      本机已用 {{ fmtBytes(store.diskUsedBytes) }}<template v-if="store.quotaBytes"> / 可用配额约 {{ fmtBytes(store.quotaBytes) }}（{{ usagePct() }}%）</template>
+      · 记录保留 {{ store.retentionDays === 0 ? "永久" : store.retentionDays + " 天" }}
+    </p>
 
     <p v-if="errorMsg" class="notice notice--danger">{{ errorMsg }}</p>
+    <p v-if="backupMsg" class="notice">{{ backupMsg }}</p>
+    <p v-if="store.quotaBytes && usagePct() >= 90" class="notice notice--danger">
+      浏览器存储空间接近上限，建议删除旧记录或先导出备份，否则新的长录音可能无法分析。
+    </p>
 
     <div v-if="cleanup" class="notice">已按保留策略删除 {{ cleanup.count }} 条旧记录。</div>
 
@@ -97,7 +159,7 @@ function ratio(j: HistoryJob): string {
         <span v-if="j.integrity_count" class="aux" style="color: var(--warn)">异常提示 {{ j.integrity_count }} 条</span>
       </div>
       <div class="row" style="margin-top: 6px" @click.stop>
-        <button class="btn btn-text" @click="open(j)">查看</button>
+        <button class="btn btn-text" @click="open(j)">{{ j.status === "done" ? "查看" : "继续/查看" }}</button>
         <button class="btn btn-text" style="color: var(--danger)" @click="del(j)">删除</button>
       </div>
     </div>

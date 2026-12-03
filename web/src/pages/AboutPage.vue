@@ -43,7 +43,7 @@ function fmt(k: string, v: string | number | boolean): string {
     <div class="card">
       <h2 style="margin-top: 0">这是什么，不是什么</h2>
       <p>
-        上传整夜录音，自动找出<b>疑似鼾声</b>的时段，给出时长、占比、分布和可回听的片段。它不做睡眠分期，
+        选择整夜录音，在本机浏览器内自动找出<b>疑似鼾声</b>的时段，给出时长、占比、分布和可回听的片段。它不做睡眠分期，
         不判断呼吸暂停，不给出疾病风险或任何健康结论。
       </p>
       <h2>为什么叫"疑似"</h2>
@@ -59,10 +59,11 @@ function fmt(k: string, v: string | number | boolean): string {
       </p>
       <h2>数据在哪</h2>
       <p>
-        数据只在这台服务器上。默认分析完成后删除原始录音；报告、统计和片段可随时在历史页删除。
+        录音不会上传，只在这台设备的浏览器里读取和分析；报告、统计与片段保存在浏览器本地存储中，可随时在历史页删除。
+        本应用不复制原始录音（除非你另行保留）；清除站点数据会丢失记录，请用导出功能备份。
       </p>
       <h2>模型与许可</h2>
-      <p>声音检测基于 YAMNet（Apache-2.0 许可），配合低频信号启发式规则。</p>
+      <p>声音检测基于 YAMNet（Apache-2.0 许可），浏览器内使用自托管的 TFLite/WASM 运行。</p>
     </div>
 
     <details class="card">
@@ -78,7 +79,7 @@ function fmt(k: string, v: string | number | boolean): string {
           </tr>
         </tbody>
       </table>
-      <p class="aux">忘记口令：由部署者在服务器配置中重置。</p>
+      <p class="aux">所有处理都在本机浏览器内完成；没有服务端口令或账号。</p>
     </details>
   </div>
 </template>
