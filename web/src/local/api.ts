@@ -57,7 +57,7 @@ function jobToInfo(j: JobRow): JobInfo {
     duration_sec: j.durationSec,
     created_at: j.createdAt / 1000,
     error: j.error,
-    resumable: Boolean(j.resumeState || j.status === "paused" || j.status === "failed"),
+    resumable: Boolean(j.resumeState) || j.status === "paused",
     interrupted: j.status === "paused",
   };
 }

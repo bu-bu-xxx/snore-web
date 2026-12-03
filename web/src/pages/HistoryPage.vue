@@ -51,10 +51,15 @@ const STATUS: Record<string, string> = {
   queued: "排队中",
   analyzing: "分析中",
   done: "已完成",
-  failed: "失败（可继续）",
+  failed: "失败",
   canceled: "已取消",
   paused: "已中断（可继续）",
 };
+
+function statusLabel(j: HistoryJob): string {
+  if (j.status === "failed") return j.resumable ? "失败（可继续）" : "失败";
+  return STATUS[j.status] ?? j.status;
+}
 
 function open(j: HistoryJob) {
   if (j.status === "done") router.push(`/jobs/${j.id}/report`);
@@ -145,7 +150,7 @@ function usagePct(): number {
       <div class="row-between">
         <b>{{ fmtDate(j.created_at) }}</b>
         <span :style="{ color: j.status === 'failed' ? 'var(--danger)' : 'var(--text-secondary)' }">
-          {{ STATUS[j.status] ?? j.status }}
+          {{ statusLabel(j) }}
           <span v-if="j.status === 'analyzing'" class="aux">（{{ Math.round(j.progress) }}%）</span>
         </span>
       </div>

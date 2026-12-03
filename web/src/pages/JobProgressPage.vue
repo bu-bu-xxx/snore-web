@@ -79,8 +79,19 @@ onBeforeUnmount(() => {
 
 async function cancel() {
   if (!confirm("取消后这次分析作废，需要重新选择文件。确定取消？")) return;
-  await api.cancelJob(jobId);
-  await load();
+  try {
+    await api.cancelJob(jobId);
+  } catch (e) {
+    errorMsg.value = e instanceof Error ? e.message : "取消失败";
+  }
+  await releaseWakeLock();
+  // 取消/放弃后直接回首页重新选文件，不停留在任务页。
+  await router.replace("/");
+}
+
+function restart() {
+  void releaseWakeLock();
+  void router.replace("/");
 }
 
 function pickResumeFile() {
@@ -139,8 +150,9 @@ async function onResumeFile(ev: Event) {
 
       <div class="row" style="margin-top: 12px">
         <button v-if="job.status === 'analyzing' || job.status === 'queued'" class="btn btn-outline" @click="cancel">取消</button>
-        <button v-if="job.status === 'paused' || job.status === 'failed'" class="btn btn-outline" @click="cancel">放弃这次分析</button>
-        <button v-if="job.status === 'canceled'" class="btn btn-outline" @click="router.push('/')">回到首页</button>
+        <button v-if="job.status === 'failed' && !job.resumable" class="btn btn-primary" @click="restart">重新选择录音文件</button>
+        <button v-if="job.status === 'paused' || (job.status === 'failed' && job.resumable)" class="btn btn-outline" @click="cancel">放弃这次分析</button>
+        <button v-if="job.status === 'canceled'" class="btn btn-outline" @click="restart">回到首页</button>
       </div>
     </div>
     <p v-if="errorMsg" class="notice notice--danger">{{ errorMsg }}</p>

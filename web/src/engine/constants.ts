@@ -12,6 +12,6 @@ export const SNORING_CLASS_INDEX = 38;
 /** 产品固定纯 YAMNet；融合权重仅为历史报告兼容保留。 */
 export const W_YAMNET = 0.4;
 
-export const MIN_DURATION_SEC = 10 * 60;
+export const MIN_DURATION_SEC = 60;
 export const MAX_DURATION_SEC = 14 * 60 * 60;
 export const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024;

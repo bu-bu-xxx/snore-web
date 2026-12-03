@@ -23,7 +23,7 @@ export const DEFAULT_CONFIG: Record<string, string | number | boolean> = {
   retention_days: 30,
   remember_last: true,
   max_file_mb: 2048,
-  min_duration_min: 10,
+  min_duration_min: 1,
   max_duration_min: 840,
   allowed_formats: "m4a,wav,mp3,aac,ogg,flac,webm",
   allow_export: true,
